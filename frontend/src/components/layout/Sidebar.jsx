@@ -43,6 +43,7 @@ const NAV_ITEMS = {
     { id: 'overview',     label: 'Overview',        icon: Home         },
     { id: 'users',        label: 'User Management', icon: Users        },
     { id: 'appointments', label: 'Appointments',    icon: CalendarDays },
+      { id: 'verifications',   label: 'Doctor Verification', icon: Shield   },
     { id: 'activity',     label: 'System Activity', icon: Activity     },
     { id: 'settings',     label: 'Settings',        icon: Settings     },
     { id: 'profile',      label: 'Profile',         icon: User         },

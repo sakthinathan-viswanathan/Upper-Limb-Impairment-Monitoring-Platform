@@ -65,6 +65,11 @@ def verify_certificate(
     if me.role not in ("doctor", "admin"):
         raise HTTPException(403, "Only doctors can submit verification documents")
 
+    # A new attempt must earn access again; the latest admin decision or
+    # automatic result is the only authority for the current account state.
+    if me.role == "doctor":
+        me.verified = False
+
     face_path = _save_upload(face_image, me.id, "face")
     id_path = _save_upload(government_id, me.id, "govid")
     cert_path = _save_upload(medical_certificate, me.id, "cert")
@@ -93,15 +98,12 @@ def verify_certificate(
         name_match_score=result.get("name_match_score"),
         field_completeness_score=result.get("field_completeness_score"),
         overall_score=result.get("overall_score"),
-        status=result.get("status", "pending"),
+        # Automated checks are retained in scores and AI notes for admins,
+        # but never decide the doctor's account status.
+        status="pending",
         ai_notes=result.get("ai_notes"),
     )
     db.add(record)
-
-    # Auto-verified submissions flip the doctor's `verified` flag immediately.
-    # Everything else waits for an admin to review it.
-    if result.get("status") == "auto_verified":
-        me.verified = True
 
     try:
         db.commit()
@@ -110,7 +112,9 @@ def verify_certificate(
         raise HTTPException(500, f"Failed to save verification: {str(e)}")
 
     db.refresh(record)
-    return record.to_dict()
+    response = record.to_dict()
+    response["doctorVerified"] = bool(me.verified)
+    return response
 
 
 # DOCTOR: check own latest verification status
@@ -127,8 +131,10 @@ def verification_status(db: Session = Depends(get_db), me: User = Depends(get_cu
         .first()
     )
     if not record:
-        return {"status": "not_submitted"}
-    return record.to_dict()
+        return {"status": "not_submitted", "doctorVerified": bool(me.verified)}
+    response = record.to_dict()
+    response["doctorVerified"] = bool(me.verified)
+    return response
 
 
 # ADMIN: list submissions, optionally filtered by status
@@ -176,6 +182,7 @@ def get_verification_detail(
     d = record.to_dict()
     d["doctorName"] = doctor.name if doctor else "Unknown"
     d["doctorEmail"] = doctor.email if doctor else ""
+    d["doctorVerified"] = bool(doctor.verified) if doctor else False
     return d
 
 
@@ -192,8 +199,8 @@ def review_verification(
         raise HTTPException(403, "Forbidden")
 
     decision = (data.decision or "").lower()
-    if decision not in ("verified", "rejected", "manual_review"):
-        raise HTTPException(422, "decision must be 'verified', 'rejected', or 'manual_review'")
+    if decision not in ("verified", "rejected"):
+        raise HTTPException(422, "decision must be 'verified' or 'rejected'")
 
     record = db.query(DoctorVerification).filter_by(id=verification_id).first()
     if not record:
@@ -215,4 +222,6 @@ def review_verification(
         raise HTTPException(500, f"Failed to save review: {str(e)}")
 
     db.refresh(record)
-    return record.to_dict()
+    response = record.to_dict()
+    response["doctorVerified"] = bool(doctor.verified) if doctor else False
+    return response

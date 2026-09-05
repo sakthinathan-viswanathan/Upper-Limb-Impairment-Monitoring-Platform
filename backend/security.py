@@ -2,8 +2,8 @@
 Security utilities for the FastAPI backend.
 
 This file centralises password hashing, JWT creation/verification and the
-`get_current_user` dependency. It uses `passlib` for password hashing (bcrypt)
-and `PyJWT` for token handling. Secrets are read from environment variables.
+`get_current_user` dependency. It uses `bcrypt` for password hashing and
+`PyJWT` for token handling. Secrets are read from environment variables.
 """
 
 import os
@@ -14,6 +14,7 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
+import bcrypt
 
 from database import get_db
 
@@ -25,37 +26,29 @@ ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get("ACCESS_TOKEN_EXPIRE_MINUTES", 
 # Use OAuth2 password bearer for token extraction (login endpoint: /api/login)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
 
-try:
-    # Prefer passlib CryptContext when available
-    from passlib.context import CryptContext
-
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+def hash_password(plain_text: str) -> str:
+    return bcrypt.hashpw(plain_text.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
-    def hash_password(plain_text: str) -> str:
-        return pwd_context.hash(plain_text)
+def verify_password(plain_text: str, hashed: str) -> bool:
+    try:
+        return bcrypt.checkpw(plain_text.encode("utf-8"), hashed.encode("utf-8"))
+    except (TypeError, ValueError):
+        return False
 
 
-    def verify_password(plain_text: str, hashed: str) -> bool:
-        try:
-            return pwd_context.verify(plain_text, hashed)
-        except Exception:
-            return False
-
-except Exception:
-    # Fallback to using the bcrypt library directly if passlib fails to load
-    import bcrypt
-
-
-    def hash_password(plain_text: str) -> str:
-        return bcrypt.hashpw(plain_text.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
-
-
-    def verify_password(plain_text: str, hashed: str) -> bool:
-        try:
-            return bcrypt.checkpw(plain_text.encode("utf-8"), hashed.encode("utf-8"))
-        except Exception:
-            return False
+def require_verified_doctor(user):
+    """Allow admins and verified doctors to use clinical doctor endpoints."""
+    if user.role == "admin":
+        return user
+    if user.role != "doctor":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Doctor access required")
+    if not user.verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Doctor verification is required before accessing clinical features",
+        )
+    return user
 
 
 def create_access_token(identity: str, additional_claims: Optional[dict] = None, expires_minutes: Optional[int] = None) -> str:

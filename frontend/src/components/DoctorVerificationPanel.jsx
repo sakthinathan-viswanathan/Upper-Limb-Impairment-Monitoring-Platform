@@ -3,13 +3,14 @@
  * Face Image + Government ID + Medical Certificate -> AI Verification -> Identity Confirmed
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { createElement, useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from './ToastProvider'
 import {
   UploadCloud, User, IdCard, FileBadge2, BadgeCheck, Clock,
-  AlertCircle, CheckCircle2, XCircle, RefreshCw, Image as ImageIcon,
-  Eye, ShieldCheck, FileText, Sparkles,
+  CheckCircle2, XCircle, RefreshCw, Image as ImageIcon,
+  Sparkles,
 } from 'lucide-react'
 
 function Badge({ label, variant = 'default' }) {
@@ -18,15 +19,12 @@ function Badge({ label, variant = 'default' }) {
 }
 
 const STATUS_META = {
-  not_submitted: { label: 'Not Submitted', variant: 'default', Icon: AlertCircle },
   pending:       { label: 'Pending',       variant: 'warning', Icon: Clock       },
-  manual_review: { label: 'Under Review',  variant: 'warning', Icon: Clock       },
-  auto_verified: { label: 'Verified (AI)', variant: 'success', Icon: CheckCircle2},
-  verified:      { label: 'Verified',      variant: 'success', Icon: BadgeCheck  },
+  verified:      { label: 'Approved',     variant: 'success', Icon: BadgeCheck  },
   rejected:      { label: 'Rejected',      variant: 'danger',  Icon: XCircle     },
 }
 
-function FileDropField({ label, description, Icon, file, onChange }) {
+function FileDropField({ label, description, icon, file, onChange }) {
   return (
     <label className={`panel-drop${file ? ' panel-drop--filled' : ''}`}>
       <input
@@ -37,7 +35,7 @@ function FileDropField({ label, description, Icon, file, onChange }) {
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div className="panel-icon-box panel-icon-box--sm panel-icon-box--brand" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <Icon size={16} strokeWidth={2} />
+          {createElement(icon, { size: 16, strokeWidth: 2 })}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{label}</div>
@@ -56,22 +54,8 @@ function FileDropField({ label, description, Icon, file, onChange }) {
   )
 }
 
-function ScoreRow({ label, value }) {
-  if (value === null || value === undefined) return null
-  const pct = Math.round(value <= 1 ? value * 100 : value)
-  const color = pct >= 80 ? 'var(--success)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)'
-  return (
-    <div className="panel-score">
-      <span className="panel-score__label">{label}</span>
-      <div className="panel-score__track">
-        <div className="panel-score__fill" style={{ width: `${pct}%`, background: color }} />
-      </div>
-      <span className="panel-score__pct">{pct}%</span>
-    </div>
-  )
-}
-
 export default function DoctorVerificationPanel() {
+  const { setUser } = useAuth()
   const { showToast } = useToast()
 
   const [status,     setStatus]     = useState(null)
@@ -86,10 +70,20 @@ export default function DoctorVerificationPanel() {
   const loadStatus = useCallback(() => {
     setLoading(true)
     api.get('/doctors/verification-status')
-      .then(r => setStatus(r.data))
+      .then(r => {
+        setStatus(r.data)
+        if (typeof r.data.doctorVerified === 'boolean') {
+          setUser(previous => {
+            if (!previous) return previous
+            const nextUser = { ...previous, verified: r.data.doctorVerified }
+            localStorage.setItem('user', JSON.stringify(nextUser))
+            return nextUser
+          })
+        }
+      })
       .catch(() => setStatus({ status: 'not_submitted' }))
       .finally(() => setLoading(false))
-  }, [])
+  }, [setUser])
 
   useEffect(() => { loadStatus() }, [loadStatus])
 
@@ -112,16 +106,20 @@ export default function DoctorVerificationPanel() {
 
       setUploadProgress(100)
       setStatus(res.data)
+      if (typeof res.data.doctorVerified === 'boolean') {
+        setUser(previous => {
+          if (!previous) return previous
+          const nextUser = { ...previous, verified: res.data.doctorVerified }
+          localStorage.setItem('user', JSON.stringify(nextUser))
+          return nextUser
+        })
+      }
       setFaceImage(null); setGovernmentId(null); setMedicalCert(null)
 
-      const isAuto = res.data.status === 'auto_verified'
-      const score = res.data.overallScore ?? 0
       showToast({
-        type: isAuto ? 'request_accepted' : 'doctor_request',
-        title: isAuto ? 'Verified!' : 'Submitted for Review',
-        message: isAuto
-          ? `Your identity was verified automatically with ${score}/100 confidence.`
-          : `Your documents were submitted and are pending admin review with ${score}/100 confidence.`,
+        type: 'doctor_request',
+        title: 'Submitted for Review',
+        message: 'Your documents are pending admin review.',
       })
     } catch (e) {
       showToast({
@@ -143,7 +141,8 @@ export default function DoctorVerificationPanel() {
     )
   }
 
-  const meta = STATUS_META[status?.status] || STATUS_META.not_submitted
+  const hasSubmission = status?.status && status.status !== 'not_submitted'
+  const meta = STATUS_META[status?.status] || STATUS_META.pending
   const StatusIcon = meta.Icon
   const canResubmit = ['not_submitted', 'rejected'].includes(status?.status)
   const iconTone = meta.variant === 'success' ? 'success' : meta.variant === 'danger' ? 'danger' : meta.variant === 'default' ? 'brand' : 'warning'
@@ -151,7 +150,7 @@ export default function DoctorVerificationPanel() {
   return (
     <div className="panel-stack">
 
-      <div className="panel-card">
+      {hasSubmission && <div className="panel-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div className={`panel-icon-box panel-icon-box--${iconTone}`}>
             <StatusIcon size={18} strokeWidth={2} />
@@ -170,44 +169,7 @@ export default function DoctorVerificationPanel() {
         </div>
 
         {status?.status !== 'not_submitted' && (
-          <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <ScoreRow label="Face Match"        value={status?.faceMatchScore} />
-            <ScoreRow label="Name Match"        value={status?.nameMatchScore} />
-            <ScoreRow label="Document Fields"   value={status?.fieldCompletenessScore} />
-            {status?.overallScore != null && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', width: 130, flexShrink: 0 }}>Overall Score</span>
-                <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--brand)' }}>{status.overallScore}/100</span>
-              </div>
-            )}
-            {status?.aiNotes && (() => {
-              try {
-                const parsed = JSON.parse(status.aiNotes)
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div className="panel-note"><strong>Summary:</strong> {parsed.summary}</div>
-                    {parsed.reasons?.length > 0 && (
-                      <div className="panel-note panel-note--brand">
-                        <strong>Verification checks:</strong>
-                        <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
-                          {parsed.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
-                        </ul>
-                      </div>
-                    )}
-                    {parsed.ocr_preview && (
-                      <div className="panel-note">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                          <Eye size={13} strokeWidth={2} /> <strong>OCR preview</strong>
-                        </div>
-                        <div style={{ whiteSpace: 'pre-wrap', fontSize: 12, color: 'var(--text-secondary)' }}>{parsed.ocr_preview.slice(0, 900)}</div>
-                      </div>
-                    )}
-                  </div>
-                )
-              } catch {
-                return <div className="panel-note">{status.aiNotes}</div>
-              }
-            })()}
+          <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-light)' }}>
             {status?.status === 'rejected' && status?.reviewNotes && (
               <div className="panel-note panel-note--danger">
                 <strong>Reviewer note:</strong> {status.reviewNotes}
@@ -215,7 +177,7 @@ export default function DoctorVerificationPanel() {
             )}
           </div>
         )}
-      </div>
+      </div>}
 
       {canResubmit && (
         <div className="panel-card">
@@ -230,15 +192,15 @@ export default function DoctorVerificationPanel() {
 
           <div className="panel-drop-grid">
             <FileDropField
-              label="Face Image" description="A clear selfie" Icon={User}
+              label="Face Image" description="A clear selfie" icon={User}
               file={faceImage} onChange={setFaceImage}
             />
             <FileDropField
-              label="Government ID" description="Passport, license, etc." Icon={IdCard}
+              label="Government ID" description="Passport, license, etc." icon={IdCard}
               file={governmentId} onChange={setGovernmentId}
             />
             <FileDropField
-              label="Medical Certificate" description="Your registration cert" Icon={FileBadge2}
+              label="Medical Certificate" description="Your registration cert" icon={FileBadge2}
               file={medicalCert} onChange={setMedicalCert}
             />
           </div>
