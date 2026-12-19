@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -26,7 +27,8 @@ from services.verification_service import run_verification
 
 router = APIRouter()
 
-UPLOAD_ROOT = "outputs/verifications"
+UPLOAD_ROOT = os.path.join("private", "verifications")
+LEGACY_UPLOAD_ROOT = os.path.join("outputs", "verifications")
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_FILE_SIZE_MB = 8
 
@@ -98,10 +100,9 @@ def verify_certificate(
     )
     db.add(record)
 
-    # Auto-verified submissions flip the doctor's `verified` flag immediately.
-    # Everything else waits for an admin to review it.
-    if result.get("status") == "auto_verified":
-        me.verified = True
+    # AI results are advisory; only an admin can approve a doctor.
+    record.status = "pending"
+    me.verified = False
 
     try:
         db.commit()
@@ -179,6 +180,51 @@ def get_verification_detail(
     return d
 
 
+# ADMIN: view an uploaded document
+
+@router.get("/admin/verifications/{verification_id}/documents/{document_type}")
+def get_verification_document(
+    verification_id: int,
+    document_type: str,
+    db: Session = Depends(get_db),
+    me: User = Depends(get_current_user),
+):
+    if me.role != "admin":
+        raise HTTPException(403, "Forbidden")
+
+    record = db.query(DoctorVerification).filter_by(id=verification_id).first()
+    if not record:
+        raise HTTPException(404, "Verification not found")
+
+    document_paths = {
+        "face": record.face_image_path,
+        "government-id": record.government_id_path,
+        "medical-certificate": record.medical_certificate_path,
+    }
+    document_path = document_paths.get(document_type)
+    if not document_path:
+        raise HTTPException(404, "Document not found")
+
+    absolute_path = os.path.abspath(document_path)
+    allowed_roots = (
+        os.path.abspath(UPLOAD_ROOT),
+        os.path.abspath(LEGACY_UPLOAD_ROOT),
+    )
+    try:
+        is_allowed_path = any(
+            os.path.commonpath((root, absolute_path)) == root
+            for root in allowed_roots
+        )
+    except ValueError:
+        is_allowed_path = False
+    if not is_allowed_path:
+        raise HTTPException(404, "Document not found")
+    if not os.path.isfile(absolute_path):
+        raise HTTPException(404, "Document not found")
+
+    return FileResponse(absolute_path)
+
+
 # ADMIN: approve or reject a submission
 
 @router.post("/admin/verifications/{verification_id}/review")
@@ -205,7 +251,13 @@ def review_verification(
     record.reviewed_at = datetime.now(timezone.utc)
 
     doctor = db.query(User).filter(User.id == record.doctor_id).first()
-    if doctor:
+    latest_record = (
+        db.query(DoctorVerification)
+        .filter_by(doctor_id=record.doctor_id)
+        .order_by(DoctorVerification.created_at.desc(), DoctorVerification.id.desc())
+        .first()
+    )
+    if doctor and latest_record and latest_record.id == record.id:
         doctor.verified = decision == "verified"
 
     try:

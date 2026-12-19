@@ -59,6 +59,7 @@ instance/
 
 outputs/
 backend/outputs/
+backend/private/
 
 # Generated media/reports
 

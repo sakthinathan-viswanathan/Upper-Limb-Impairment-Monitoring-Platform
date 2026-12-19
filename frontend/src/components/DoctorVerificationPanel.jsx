@@ -19,9 +19,9 @@ function Badge({ label, variant = 'default' }) {
 
 const STATUS_META = {
   not_submitted: { label: 'Not Submitted', variant: 'default', Icon: AlertCircle },
-  pending:       { label: 'Pending',       variant: 'warning', Icon: Clock       },
+  pending:       { label: 'Waiting for Admin Verification', variant: 'warning', Icon: Clock },
   manual_review: { label: 'Under Review',  variant: 'warning', Icon: Clock       },
-  auto_verified: { label: 'Verified (AI)', variant: 'success', Icon: CheckCircle2},
+  auto_verified: { label: 'Waiting for Admin Verification', variant: 'warning', Icon: Clock },
   verified:      { label: 'Verified',      variant: 'success', Icon: BadgeCheck  },
   rejected:      { label: 'Rejected',      variant: 'danger',  Icon: XCircle     },
 }
@@ -114,14 +114,10 @@ export default function DoctorVerificationPanel() {
       setStatus(res.data)
       setFaceImage(null); setGovernmentId(null); setMedicalCert(null)
 
-      const isAuto = res.data.status === 'auto_verified'
-      const score = res.data.overallScore ?? 0
       showToast({
-        type: isAuto ? 'request_accepted' : 'doctor_request',
-        title: isAuto ? 'Verified!' : 'Submitted for Review',
-        message: isAuto
-          ? `Your identity was verified automatically with ${score}/100 confidence.`
-          : `Your documents were submitted and are pending admin review with ${score}/100 confidence.`,
+        type: 'doctor_request',
+        title: 'Submitted for Review',
+        message: 'Your documents were uploaded. Waiting for admin verification.',
       })
     } catch (e) {
       showToast({
@@ -168,6 +164,12 @@ export default function DoctorVerificationPanel() {
             </button>
           )}
         </div>
+
+        {status?.status === 'pending' && (
+          <div className="panel-note panel-note--brand" style={{ marginTop: 14 }}>
+            Your documents have been uploaded. Waiting for admin verification.
+          </div>
+        )}
 
         {status?.status !== 'not_submitted' && (
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -224,8 +226,8 @@ export default function DoctorVerificationPanel() {
           </div>
           <p className="panel-section-desc">
             Upload a clear selfie, a government-issued ID, and your medical certificate.
-            Our AI checks that the face matches your ID and that the name on your
-            documents matches your account.
+            An administrator will review your documents before your profile is available
+            for patients to select.
           </p>
 
           <div className="panel-drop-grid">
@@ -262,7 +264,7 @@ export default function DoctorVerificationPanel() {
             className="panel-btn panel-btn--primary panel-btn--block"
           >
             <UploadCloud size={14} strokeWidth={2} />
-            {submitting ? 'Verifying…' : 'Submit for Verification'}
+            {submitting ? 'Uploading…' : 'Submit for Verification'}
           </button>
         </div>
       )}

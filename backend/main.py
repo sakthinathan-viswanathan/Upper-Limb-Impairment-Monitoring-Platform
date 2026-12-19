@@ -43,7 +43,7 @@ Base.metadata.create_all(bind=engine)
 # ── Ensure output directories exist ─────────────────────────────────────────
 os.makedirs("outputs/graphs", exist_ok=True)
 os.makedirs("outputs/reports", exist_ok=True)
-os.makedirs("outputs/verifications", exist_ok=True)
+os.makedirs("private/verifications", exist_ok=True)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -112,8 +112,9 @@ async def validation_exception_handler(request, exc: RequestValidationError):
     )
 
 
-# ── Static files (graphs/PDFs) ───────────────────────────────────────────────
-app.mount("/outputs", StaticFiles(directory="outputs"), name="outputs")
+# ── Static files (graphs/PDFs; verification documents are private) ────────────
+app.mount("/outputs/graphs", StaticFiles(directory="outputs/graphs"), name="graphs")
+app.mount("/outputs/reports", StaticFiles(directory="outputs/reports"), name="reports")
 
 # ── Routers (all mounted under /api, matching the old Flask + FastAPI paths) ─
 app.include_router(auth.router, prefix="/api", tags=["Auth"])

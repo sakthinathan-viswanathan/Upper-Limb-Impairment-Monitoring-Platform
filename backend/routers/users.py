@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from security import get_current_user
 from models.user import User
+from models.doctor_verification import DoctorVerification
 from models.notification import Notification
 from models.message import Conversation, Message
 from models.exercise_assignment import ExerciseAssignment
@@ -63,6 +64,18 @@ def _get_or_create_conversation(db: Session, user1_id: int, user2_id: int) -> Co
         db.add(conv)
         db.flush()
     return conv
+
+
+def _doctor_has_admin_approval(db: Session, doctor: User) -> bool:
+    if not doctor.verified:
+        return False
+    latest_verification = (
+        db.query(DoctorVerification)
+        .filter_by(doctor_id=doctor.id)
+        .order_by(DoctorVerification.created_at.desc(), DoctorVerification.id.desc())
+        .first()
+    )
+    return bool(latest_verification and latest_verification.status == "verified")
 
 
 def _get_rehab_patient_by_email(db: Session, email: str):
@@ -179,9 +192,8 @@ def update_profile(
                 doctor = db.query(User).filter_by(id=new_doctor_id, role="doctor").first()
                 if not doctor:
                     raise HTTPException(404, "Selected doctor not found")
-                # Only allow selection of doctors who are verified
-                if not doctor.verified:
-                    raise HTTPException(422, "Doctor is not verified")
+                if not _doctor_has_admin_approval(db, doctor):
+                    raise HTTPException(422, "Doctor has not been approved by an administrator")
 
                 me.selected_doctor_id = new_doctor_id
                 old_requests = db.query(Notification).filter_by(
@@ -221,9 +233,11 @@ def update_profile(
 
 @router.get("/doctors")
 def list_doctors(db: Session = Depends(get_db), me: User = Depends(get_current_user)):
-    doctors = db.query(User).filter_by(role="doctor").all()
+    doctors = db.query(User).filter_by(role="doctor", verified=True).all()
     result = []
     for d in doctors:
+        if not _doctor_has_admin_approval(db, d):
+            continue
         patient_count = db.query(User).filter_by(
             role="patient", assigned_doctor_id=d.id, doctor_accepted=True
         ).count()

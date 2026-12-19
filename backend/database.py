@@ -20,11 +20,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Default to SQLite for easy local dev; swap for PostgreSQL in production
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "sqlite:///./app.db"
-)
+# Default to the existing backend database regardless of the server's working directory.
+default_database_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{default_database_path.replace(os.sep, '/')}"
 
 # PostgreSQL example:
 # DATABASE_URL = "postgresql://user:password@localhost:5432/rehab_monitor"

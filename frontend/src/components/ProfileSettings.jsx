@@ -348,7 +348,7 @@ export default function ProfileSettings({ viewMode: propViewMode }) {
                 ) : doctorsLoading ? (
                   <div className="ps-muted">Loading doctors…</div>
                 ) : doctors.length === 0 ? (
-                  <div className="ps-muted">No doctors available.</div>
+                  <div className="ps-muted">No doctors are available yet. Doctors appear here after admin approval.</div>
                 ) : (
                   <div className="ps-doctor-list">
                     {doctors.map(doc => (

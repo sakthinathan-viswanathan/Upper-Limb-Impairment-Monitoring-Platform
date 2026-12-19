@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, Float, Text, DateTime, ForeignKey
 from database import Base
 
-# Lifecycle: pending -> (auto_verified | manual_review) -> (verified | rejected)
+# Lifecycle: pending -> (verified | rejected); older records may use AI statuses.
 VALID_STATUSES = {"pending", "auto_verified", "manual_review", "verified", "rejected"}
 
 
@@ -23,7 +23,7 @@ class DoctorVerification(Base):
     id = Column(Integer, primary_key=True, index=True)
     doctor_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
-    # ── Uploaded files (stored under outputs/verifications/<doctor_id>/) ─────
+    # ── Uploaded files (stored privately under private/verifications/) ───────
     face_image_path = Column(String(300), nullable=True)
     government_id_path = Column(String(300), nullable=True)
     medical_certificate_path = Column(String(300), nullable=True)
@@ -65,9 +65,6 @@ class DoctorVerification(Base):
         return {
             "id": self.id,
             "doctorId": self.doctor_id,
-            "faceImagePath": self.face_image_path,
-            "governmentIdPath": self.government_id_path,
-            "medicalCertificatePath": self.medical_certificate_path,
             "extractedIdName": self.extracted_id_name,
             "extractedIdNumber": self.extracted_id_number,
             "extractedCertName": self.extracted_cert_name,

@@ -7,7 +7,7 @@ import api from '../utils/api'
 import { useToast } from './ToastProvider'
 import {
   RefreshCw, CheckCircle2, XCircle, User, Mail,
-  BadgeCheck,
+  BadgeCheck, FileText,
 } from 'lucide-react'
 
 function Badge({ label, variant = 'default' }) {
@@ -16,7 +16,7 @@ function Badge({ label, variant = 'default' }) {
 }
 
 const STATUS_META = {
-  pending:       { label: 'Pending',       variant: 'warning' },
+  pending:       { label: 'Waiting for Review', variant: 'warning' },
   manual_review: { label: 'Needs Review',  variant: 'warning' },
   auto_verified: { label: 'AI Verified',   variant: 'info'    },
   verified:      { label: 'Verified',      variant: 'success' },
@@ -24,6 +24,7 @@ const STATUS_META = {
 }
 
 const FILTERS = [
+  { key: 'pending',      label: 'Waiting for Review' },
   { key: 'manual_review', label: 'Needs Review' },
   { key: 'auto_verified', label: 'AI Verified' },
   { key: 'verified',      label: 'Approved' },
@@ -40,9 +41,69 @@ function DetailRow({ label, value }) {
   )
 }
 
+function VerificationDocuments({ verificationId }) {
+  const [documents, setDocuments] = useState([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let objectUrls = []
+    const documentTypes = [
+      { key: 'face', label: 'Face Image' },
+      { key: 'government-id', label: 'Government ID' },
+      { key: 'medical-certificate', label: 'Medical Certificate' },
+    ]
+
+    Promise.all(documentTypes.map(document =>
+      api.get(`/admin/verifications/${verificationId}/documents/${document.key}`, {
+        responseType: 'blob',
+      })
+    )).then(responses => {
+      const previews = responses.map((response, index) => ({
+        ...documentTypes[index],
+        url: URL.createObjectURL(response.data),
+      }))
+      objectUrls = previews.map(document => document.url)
+      if (active) setDocuments(previews)
+      else objectUrls.forEach(URL.revokeObjectURL)
+    }).catch(() => {
+      if (active) setError('Could not load one or more verification documents.')
+    })
+
+    return () => {
+      active = false
+      objectUrls.forEach(URL.revokeObjectURL)
+    }
+  }, [verificationId])
+
+  return (
+    <div style={{ marginTop: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: 13, fontWeight: 700 }}>
+        <FileText size={14} /> Uploaded Documents
+      </div>
+      {error ? (
+        <div className="panel-note panel-note--danger">{error}</div>
+      ) : documents.length === 0 ? (
+        <div className="panel-note">Loading documents…</div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+          {documents.map(document => (
+            <a key={document.key} href={document.url} target="_blank" rel="noreferrer"
+              style={{ display: 'block', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>
+              <img src={document.url} alt={document.label}
+                style={{ display: 'block', width: '100%', height: 180, objectFit: 'contain', background: 'var(--bg-card2)', borderRadius: 8, marginBottom: 5 }} />
+              {document.label} — open full size
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
   const meta = STATUS_META[v.status] || STATUS_META.pending
-  const canReview = v.status === 'manual_review' || v.status === 'auto_verified'
+  const canReview = ['pending', 'manual_review', 'auto_verified'].includes(v.status)
   const initials = (v.doctorName || '').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
 
   return (
@@ -70,6 +131,8 @@ function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
 
       {expanded && (
         <div className="panel-row__detail">
+          <VerificationDocuments verificationId={v.id} />
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <DetailRow label="ID Name (OCR)"       value={v.extractedIdName} />
             <DetailRow label="ID Number (OCR)"     value={v.extractedIdNumber} />
@@ -144,7 +207,7 @@ function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
 export default function AdminVerificationsPanel() {
   const { showToast } = useToast()
 
-  const [filter,   setFilter]   = useState('manual_review')
+  const [filter,   setFilter]   = useState('pending')
   const [items,    setItems]    = useState([])
   const [loading,  setLoading]  = useState(true)
   const [expanded, setExpanded] = useState(null)
@@ -183,7 +246,7 @@ export default function AdminVerificationsPanel() {
       <div className="panel-header">
         <h1 className="panel-title">Doctor Verifications</h1>
         <p className="panel-subtitle">
-          Review AI-scored identity and credential submissions
+          View uploaded documents and manually approve or reject doctor verification requests
         </p>
       </div>
 

@@ -296,7 +296,7 @@ def run_verification(
     }
 
     if doctor_id is not None:
-        _write_verification_log(os.path.join("outputs", "verifications", str(doctor_id), "verification_log.json"), payload)
+        _write_verification_log(os.path.join("private", "verifications", str(doctor_id), "verification_log.json"), payload)
 
     return {
         "status": status,
