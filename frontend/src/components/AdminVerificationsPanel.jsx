@@ -7,8 +7,7 @@ import api from '../utils/api'
 import { useToast } from './ToastProvider'
 import {
   RefreshCw, CheckCircle2, XCircle, User, Mail, ShieldCheck,
-  BadgeCheck, ChevronDown, FileCheck2, ScanLine,
-  FileText,
+  BadgeCheck, ChevronDown, FileCheck2, FileText,
 } from 'lucide-react'
 
 function Badge({ label, variant = 'default' }) {
@@ -27,21 +26,21 @@ function StatusFilter({ active, label, count, tone, onClick }) {
 }
 
 const STATUS_META = {
-  pending:       { label: 'Waiting for Review', variant: 'warning' },
-  manual_review: { label: 'Needs Review',  variant: 'warning' },
-  auto_verified: { label: 'AI Verified',   variant: 'info'    },
-  verified:      { label: 'Verified',      variant: 'success' },
+  pending:       { label: 'Waiting for Admin Approval', variant: 'warning' },
+  manual_review: { label: 'Waiting for Admin Approval', variant: 'warning' },
+  auto_verified: { label: 'Waiting for Admin Approval', variant: 'warning' },
+  verified:      { label: 'Approved', variant: 'success' },
   rejected:      { label: 'Rejected',      variant: 'danger'  },
 }
 
 const FILTERS = [
-  { key: 'pending',      label: 'Waiting for Review' },
-  { key: 'manual_review', label: 'Needs Review' },
-  { key: 'auto_verified', label: 'AI Verified' },
-  { key: 'verified',      label: 'Approved' },
-  { key: 'rejected',      label: 'Rejected' },
-  { key: '',              label: 'All' },
+  { key: 'pending', label: 'Waiting for Admin Approval' },
+  { key: 'verified', label: 'Approved' },
+  { key: 'rejected', label: 'Rejected' },
+  { key: '', label: 'All' },
 ]
+
+const PENDING_STATUSES = ['pending', 'manual_review', 'auto_verified']
 
 function DetailRow({ label, value }) {
   return (
@@ -60,9 +59,9 @@ function VerificationDocuments({ verificationId }) {
     let active = true
     let objectUrls = []
     const documentTypes = [
-      { key: 'face', label: 'Face Image' },
+      { key: 'face', label: 'Doctor Photo' },
       { key: 'government-id', label: 'Government ID' },
-      { key: 'medical-certificate', label: 'Medical Certificate' },
+      { key: 'marksheet', label: 'Marksheet' },
     ]
 
     Promise.all(documentTypes.map(document =>
@@ -114,8 +113,9 @@ function VerificationDocuments({ verificationId }) {
 
 function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
   const meta = STATUS_META[v.status] || STATUS_META.pending
-  const canReview = ['pending', 'manual_review', 'auto_verified'].includes(v.status)
+  const canReview = PENDING_STATUSES.includes(v.status)
   const initials = (v.doctorName || '').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
+  const details = v.doctorDetails || {}
 
   return (
     <div className={`verification-row${expanded ? ' is-expanded' : ''}`}>
@@ -131,8 +131,8 @@ function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
           </div>
         </div>
         <div className="verification-row__score">
-          <span>AI score</span>
-          {v.overallScore != null ? `${v.overallScore}/100` : '—'}
+          <span>Submitted</span>
+          {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : '—'}
         </div>
         <Badge label={meta.label} variant={meta.variant} />
         <ChevronDown className="verification-row__chevron" size={17} />
@@ -143,46 +143,25 @@ function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
           <VerificationDocuments verificationId={v.id} />
 
           <div className="verification-evidence__header">
-            <div><FileCheck2 size={16} /> Automated evidence</div>
+            <div><FileCheck2 size={16} /> Doctor-entered profile details</div>
             <span>Submitted {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : 'recently'}</span>
           </div>
           <div className="verification-evidence__grid">
-            <DetailRow label="ID Name (OCR)"       value={v.extractedIdName} />
-            <DetailRow label="ID Number (OCR)"     value={v.extractedIdNumber} />
-            <DetailRow label="Cert Name (OCR)"     value={v.extractedCertName} />
-            <DetailRow label="Registration No."    value={v.extractedRegistrationNumber} />
-            <DetailRow label="Issuing Authority"   value={v.extractedIssuingAuthority} />
-            <DetailRow label="Face Match"          value={v.faceMatchScore != null ? `${Math.round(v.faceMatchScore * 100)}%` : '—'} />
-            <DetailRow label="Name Match"          value={v.nameMatchScore != null ? `${Math.round(v.nameMatchScore * 100)}%` : '—'} />
+            <DetailRow label="Full name" value={v.doctorName} />
+            <DetailRow label="Email" value={v.doctorEmail} />
+            <DetailRow label="Age" value={details.age} />
+            <DetailRow label="Gender" value={details.gender} />
+            <DetailRow label="Phone" value={details.phone} />
+            <DetailRow label="Specialization" value={details.specialization} />
+            <DetailRow label="Qualification" value={details.qualification} />
+            <DetailRow label="Hospital / Clinic" value={details.hospital} />
+            <DetailRow label="Experience (years)" value={details.experience} />
+            <DetailRow label="Location" value={details.location} />
+            <DetailRow label="Languages" value={details.languages} />
+            <DetailRow label="Consultation fee" value={details.consultFee} />
+            <DetailRow label="Availability" value={details.availability} />
+            <DetailRow label="Profile / bio" value={details.bio} />
           </div>
-
-          {v.aiNotes && (() => {
-            try {
-              const parsed = JSON.parse(v.aiNotes)
-              return (
-                <div className="verification-ai-note">
-                  <div className="verification-ai-note__label"><ScanLine size={14} /> AI notes</div>
-                  <div><strong>Summary:</strong> {parsed.summary}</div>
-                  {parsed.reasons?.length > 0 && (
-                      <div className="verification-ai-note__reasons">
-                      {parsed.reasons.slice(0, 4).map((reason, idx) => (
-                        <span key={idx}>
-                          {reason}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {parsed.extracted_fields && (
-                    <div className="verification-ai-note__extracted">
-                      Extracted: {Object.entries(parsed.extracted_fields).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(' • ')}
-                    </div>
-                  )}
-                </div>
-              )
-            } catch {
-              return <div className="verification-ai-note">{v.aiNotes}</div>
-            }
-          })()}
 
           {canReview && (
             <div className="verification-row__actions">
@@ -230,7 +209,7 @@ export default function AdminVerificationsPanel() {
         setItems(filtered.data.verifications || [])
         const allItems = all.data.verifications || []
         setCounts({
-          pending: allItems.filter(item => item.status === 'pending').length,
+          pending: allItems.filter(item => PENDING_STATUSES.includes(item.status)).length,
           verified: allItems.filter(item => item.status === 'verified').length,
           rejected: allItems.filter(item => item.status === 'rejected').length,
         })
@@ -250,7 +229,7 @@ export default function AdminVerificationsPanel() {
         title: decision === 'verified' ? 'Doctor Verified' : 'Verification Rejected',
         message: decision === 'verified' ? 'The doctor has been marked as verified.' : 'The doctor has been notified.',
       })
-      setItems(prev => prev.filter(v => v.id !== id))
+      load()
       setExpanded(null)
     } catch (e) {
       showToast({ type: 'error', title: 'Error', message: e.response?.data?.message || 'Failed to save review.' })
@@ -266,7 +245,7 @@ export default function AdminVerificationsPanel() {
         <div className="verification-hero__copy">
           <div className="verification-hero__eyebrow">Credential operations</div>
           <h1>Doctor Verifications</h1>
-          <p>Review identity evidence and decide who can provide care on the platform.</p>
+          <p>Manually review the doctor photo, government ID, marksheet, and profile details before approval.</p>
         </div>
         <button type="button" onClick={load} className="verification-refresh">
           <RefreshCw size={15} /> Refresh queue

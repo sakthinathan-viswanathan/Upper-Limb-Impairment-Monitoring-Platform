@@ -1,7 +1,7 @@
 """
 Doctor Verification Router
 =============================
-Face Image + Government ID + Medical Certificate -> AI Verification -> Identity Confirmed
+Doctor photo + Government ID + Marksheet -> manual admin approval
 
     POST   /api/doctors/verify-certificate   (doctor)  submit the 3 documents
     GET    /api/doctors/verification-status  (doctor)  check own latest status
@@ -13,6 +13,7 @@ Face Image + Government ID + Medical Certificate -> AI Verification -> Identity 
 import os
 import uuid
 from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
@@ -23,7 +24,6 @@ from security import get_current_user
 from models.user import User
 from models.doctor_verification import DoctorVerification
 from schemas_verification import VerificationReviewRequest
-from services.verification_service import run_verification
 
 router = APIRouter()
 
@@ -54,60 +54,40 @@ def _save_upload(file: UploadFile, doctor_id: int, label: str) -> str:
     return dest_path
 
 
-# DOCTOR: submit documents for verification
+# DOCTOR: submit documents for manual review
 
 @router.post("/doctors/verify-certificate", status_code=201)
 def verify_certificate(
     face_image: UploadFile = File(...),
     government_id: UploadFile = File(...),
-    medical_certificate: UploadFile = File(...),
+    marksheet: Optional[UploadFile] = File(None),
+    medical_certificate: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     me: User = Depends(get_current_user),
 ):
     if me.role not in ("doctor", "admin"):
         raise HTTPException(403, "Only doctors can submit verification documents")
+    uploaded_marksheet = marksheet or medical_certificate
+    if uploaded_marksheet is None:
+        raise HTTPException(422, "Marksheet is required")
 
-    # A new attempt must earn access again; the latest admin decision or
-    # automatic result is the only authority for the current account state.
+    # A new submission is unverified until an admin approves it.
     if me.role == "doctor":
         me.verified = False
 
     face_path = _save_upload(face_image, me.id, "face")
     id_path = _save_upload(government_id, me.id, "govid")
-    cert_path = _save_upload(medical_certificate, me.id, "cert")
-
-    result = run_verification(
-        account_name=me.name,
-        face_image_path=face_path,
-        government_id_path=id_path,
-        medical_certificate_path=cert_path,
-        doctor_id=me.id,
-    )
+    marksheet_path = _save_upload(uploaded_marksheet, me.id, "marksheet")
 
     record = DoctorVerification(
         doctor_id=me.id,
         face_image_path=face_path,
         government_id_path=id_path,
-        medical_certificate_path=cert_path,
-        government_id_ocr_text=result.get("government_id_ocr_text"),
-        medical_certificate_ocr_text=result.get("medical_certificate_ocr_text"),
-        extracted_id_name=result.get("extracted_id_name"),
-        extracted_id_number=result.get("extracted_id_number"),
-        extracted_cert_name=result.get("extracted_cert_name"),
-        extracted_registration_number=result.get("extracted_registration_number"),
-        extracted_issuing_authority=result.get("extracted_issuing_authority"),
-        face_match_score=result.get("face_match_score"),
-        name_match_score=result.get("name_match_score"),
-        field_completeness_score=result.get("field_completeness_score"),
-        overall_score=result.get("overall_score"),
-        # Automated checks are retained in scores and AI notes for admins,
-        # but never decide the doctor's account status.
+        medical_certificate_path=marksheet_path,
         status="pending",
-        ai_notes=result.get("ai_notes"),
     )
     db.add(record)
 
-    # AI results are advisory; only an admin can approve a doctor.
     try:
         db.commit()
     except Exception as e:
@@ -152,7 +132,9 @@ def list_verifications(
         raise HTTPException(403, "Forbidden")
 
     q = db.query(DoctorVerification)
-    if status:
+    if status == "pending":
+        q = q.filter(DoctorVerification.status.in_(("pending", "manual_review", "auto_verified")))
+    elif status:
         q = q.filter_by(status=status)
     records = q.order_by(DoctorVerification.created_at.desc()).all()
 
@@ -162,6 +144,7 @@ def list_verifications(
         doctor = db.query(User).filter(User.id == r.doctor_id).first()
         d["doctorName"] = doctor.name if doctor else "Unknown"
         d["doctorEmail"] = doctor.email if doctor else ""
+        d["doctorDetails"] = _doctor_entered_details(doctor)
         result.append(d)
     return {"verifications": result}
 
@@ -186,7 +169,27 @@ def get_verification_detail(
     d["doctorName"] = doctor.name if doctor else "Unknown"
     d["doctorEmail"] = doctor.email if doctor else ""
     d["doctorVerified"] = bool(doctor.verified) if doctor else False
+    d["doctorDetails"] = _doctor_entered_details(doctor)
     return d
+
+
+def _doctor_entered_details(doctor):
+    if not doctor:
+        return {}
+    return {
+        "age": doctor.age,
+        "gender": doctor.gender,
+        "phone": doctor.phone_number,
+        "specialization": doctor.specialization,
+        "qualification": doctor.qualification,
+        "hospital": doctor.hospital,
+        "experience": doctor.experience,
+        "location": doctor.location,
+        "languages": doctor.languages,
+        "consultFee": doctor.consult_fee,
+        "availability": doctor.availability,
+        "bio": doctor.bio,
+    }
 
 
 # ADMIN: view an uploaded document
@@ -209,6 +212,7 @@ def get_verification_document(
         "face": record.face_image_path,
         "government-id": record.government_id_path,
         "medical-certificate": record.medical_certificate_path,
+        "marksheet": record.medical_certificate_path,
     }
     document_path = document_paths.get(document_type)
     if not document_path:
@@ -253,6 +257,17 @@ def review_verification(
     record = db.query(DoctorVerification).filter_by(id=verification_id).first()
     if not record:
         raise HTTPException(404, "Verification not found")
+    if record.status not in ("pending", "manual_review", "auto_verified"):
+        raise HTTPException(409, "This verification has already been reviewed")
+
+    latest_record = (
+        db.query(DoctorVerification)
+        .filter_by(doctor_id=record.doctor_id)
+        .order_by(DoctorVerification.created_at.desc(), DoctorVerification.id.desc())
+        .first()
+    )
+    if latest_record and latest_record.id != record.id:
+        raise HTTPException(409, "Only the latest doctor submission can be reviewed")
 
     record.status = decision
     record.review_notes = (data.notes or "").strip()
@@ -260,14 +275,9 @@ def review_verification(
     record.reviewed_at = datetime.now(timezone.utc)
 
     doctor = db.query(User).filter(User.id == record.doctor_id).first()
-    latest_record = (
-        db.query(DoctorVerification)
-        .filter_by(doctor_id=record.doctor_id)
-        .order_by(DoctorVerification.created_at.desc(), DoctorVerification.id.desc())
-        .first()
-    )
-    if doctor and latest_record and latest_record.id == record.id:
-        doctor.verified = decision == "verified"
+    if not doctor:
+        raise HTTPException(404, "Doctor account not found")
+    doctor.verified = decision == "verified"
 
     try:
         db.commit()
@@ -277,5 +287,5 @@ def review_verification(
 
     db.refresh(record)
     response = record.to_dict()
-    response["doctorVerified"] = bool(doctor.verified) if doctor else False
+    response["doctorVerified"] = bool(doctor.verified)
     return response

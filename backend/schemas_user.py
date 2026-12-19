@@ -38,7 +38,6 @@ class DoctorProfileUpdateRequest(BaseModel):
     bio: Optional[str] = None
     availability: Optional[str] = None
     profile_image: Optional[str] = None
-    verified: Optional[bool] = None
 
 
 class SendMessageRequest(BaseModel):

@@ -1,8 +1,7 @@
 """
 Doctor Verification Model
 ==========================
-Stores the result of the "Face Image + Government ID + Medical Certificate
--> AI Verification -> Identity Confirmed" flow for a doctor.
+Stores a doctor's uploaded verification documents and the admin's manual decision.
 
 One row per verification attempt. A doctor can re-submit (e.g. after a
 rejection), so doctor_id is NOT unique - always query
@@ -13,7 +12,7 @@ from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, Float, Text, DateTime, ForeignKey
 from database import Base
 
-# Lifecycle: pending -> (verified | rejected); older records may use AI statuses.
+# Older submissions may contain legacy statuses; new submissions use manual review.
 VALID_STATUSES = {"pending", "auto_verified", "manual_review", "verified", "rejected"}
 
 
@@ -28,7 +27,7 @@ class DoctorVerification(Base):
     government_id_path = Column(String(300), nullable=True)
     medical_certificate_path = Column(String(300), nullable=True)
 
-    # ── Raw OCR text (kept for audit / manual review) ────────────────────────
+    # Legacy analysis fields are retained for existing database compatibility.
     government_id_ocr_text = Column(Text, nullable=True)
     medical_certificate_ocr_text = Column(Text, nullable=True)
 
@@ -65,17 +64,7 @@ class DoctorVerification(Base):
         return {
             "id": self.id,
             "doctorId": self.doctor_id,
-            "extractedIdName": self.extracted_id_name,
-            "extractedIdNumber": self.extracted_id_number,
-            "extractedCertName": self.extracted_cert_name,
-            "extractedRegistrationNumber": self.extracted_registration_number,
-            "extractedIssuingAuthority": self.extracted_issuing_authority,
-            "faceMatchScore": self.face_match_score,
-            "nameMatchScore": self.name_match_score,
-            "fieldCompletenessScore": self.field_completeness_score,
-            "overallScore": self.overall_score,
             "status": self.status,
-            "aiNotes": self.ai_notes,
             "reviewerId": self.reviewer_id,
             "reviewNotes": self.review_notes,
             "reviewedAt": self.reviewed_at.isoformat() if self.reviewed_at else None,

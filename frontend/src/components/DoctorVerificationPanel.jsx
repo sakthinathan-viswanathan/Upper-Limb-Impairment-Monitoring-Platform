@@ -1,6 +1,6 @@
 /**
  * DoctorVerificationPanel.jsx — design-system tokens via panels.css
- * Face Image + Government ID + Medical Certificate -> AI Verification -> Identity Confirmed
+ * Doctor photo + Government ID + Marksheet -> manual admin approval
  */
 
 import { createElement, useState, useEffect, useCallback } from 'react'
@@ -10,7 +10,7 @@ import { useToast } from './ToastProvider'
 import {
   UploadCloud, User, IdCard, FileBadge2, BadgeCheck, Clock,
   CheckCircle2, XCircle, RefreshCw, Image as ImageIcon,
-  Sparkles, AlertCircle,
+  AlertCircle,
 } from 'lucide-react'
 
 function Badge({ label, variant = 'default' }) {
@@ -20,9 +20,9 @@ function Badge({ label, variant = 'default' }) {
 
 const STATUS_META = {
   not_submitted: { label: 'Not Submitted', variant: 'default', Icon: AlertCircle },
-  pending:       { label: 'Waiting for Admin Verification', variant: 'warning', Icon: Clock },
-  manual_review: { label: 'Under Review',  variant: 'warning', Icon: Clock       },
-  auto_verified: { label: 'Waiting for Admin Verification', variant: 'warning', Icon: Clock },
+  pending:       { label: 'Waiting for Admin Approval', variant: 'warning', Icon: Clock },
+  manual_review: { label: 'Waiting for Admin Approval', variant: 'warning', Icon: Clock },
+  auto_verified: { label: 'Waiting for Admin Approval', variant: 'warning', Icon: Clock },
   verified:      { label: 'Verified',      variant: 'success', Icon: BadgeCheck  },
   rejected:      { label: 'Rejected',      variant: 'danger',  Icon: XCircle     },
 }
@@ -67,8 +67,7 @@ export default function DoctorVerificationPanel() {
 
   const [faceImage,     setFaceImage]     = useState(null)
   const [governmentId,  setGovernmentId]  = useState(null)
-  const [medicalCert,   setMedicalCert]   = useState(null)
-  const [uploadProgress, setUploadProgress] = useState(0)
+  const [marksheet,     setMarksheet]     = useState(null)
 
   const loadStatus = useCallback(() => {
     setLoading(true)
@@ -90,24 +89,21 @@ export default function DoctorVerificationPanel() {
 
   useEffect(() => { loadStatus() }, [loadStatus])
 
-  const canSubmit = faceImage && governmentId && medicalCert && !submitting
+  const canSubmit = faceImage && governmentId && marksheet && !submitting
 
   const handleSubmit = async () => {
     if (!canSubmit) return
     setSubmitting(true)
-    setUploadProgress(10)
     try {
       const form = new FormData()
       form.append('face_image', faceImage)
       form.append('government_id', governmentId)
-      form.append('medical_certificate', medicalCert)
+      form.append('marksheet', marksheet)
 
-      setUploadProgress(35)
       const res = await api.post('/doctors/verify-certificate', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
 
-      setUploadProgress(100)
       setStatus(res.data)
       if (typeof res.data.doctorVerified === 'boolean') {
         setUser(previous => {
@@ -117,12 +113,12 @@ export default function DoctorVerificationPanel() {
           return nextUser
         })
       }
-      setFaceImage(null); setGovernmentId(null); setMedicalCert(null)
+      setFaceImage(null); setGovernmentId(null); setMarksheet(null)
 
       showToast({
         type: 'doctor_request',
         title: 'Submitted for Review',
-        message: 'Your documents were uploaded. Waiting for admin verification.',
+        message: 'Your documents were uploaded. Waiting for admin approval.',
       })
     } catch (e) {
       showToast({
@@ -131,7 +127,6 @@ export default function DoctorVerificationPanel() {
       })
     } finally {
       setSubmitting(false)
-      setUploadProgress(0)
     }
   }
 
@@ -171,9 +166,9 @@ export default function DoctorVerificationPanel() {
           )}
         </div>
 
-        {status?.status === 'pending' && (
+        {['pending', 'manual_review', 'auto_verified'].includes(status?.status) && (
           <div className="panel-note panel-note--brand" style={{ marginTop: 14 }}>
-            Your documents have been uploaded. Waiting for admin verification.
+            Your documents have been uploaded. Your account is waiting for admin approval.
           </div>
         )}
 
@@ -194,14 +189,14 @@ export default function DoctorVerificationPanel() {
             {status?.status === 'rejected' ? 'Resubmit Documents' : 'Submit Verification Documents'}
           </div>
           <p className="panel-section-desc">
-            Upload a clear selfie, a government-issued ID, and your medical certificate.
-            An administrator will review your documents before your profile is available
-            for patients to select.
+            Upload your photo, government-issued ID, and marksheet. An administrator
+            will manually review these documents and your profile details before approving
+            your doctor account.
           </p>
 
           <div className="panel-drop-grid">
             <FileDropField
-              label="Face Image" description="A clear selfie" icon={User}
+              label="Doctor Photo" description="A clear recent photo" icon={User}
               file={faceImage} onChange={setFaceImage}
             />
             <FileDropField
@@ -209,20 +204,14 @@ export default function DoctorVerificationPanel() {
               file={governmentId} onChange={setGovernmentId}
             />
             <FileDropField
-              label="Medical Certificate" description="Your registration cert" icon={FileBadge2}
-              file={medicalCert} onChange={setMedicalCert}
+              label="Marksheet" description="Upload a clear image" icon={FileBadge2}
+              file={marksheet} onChange={setMarksheet}
             />
           </div>
 
           {submitting && (
-            <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-                <span><Sparkles size={12} strokeWidth={2} style={{ display: 'inline-block', marginRight: 4 }} /> Analyzing documents…</span>
-                <span>{uploadProgress}%</span>
-              </div>
-              <div style={{ height: 6, borderRadius: 999, background: 'var(--bg-card2)', overflow: 'hidden' }}>
-                <div style={{ width: `${uploadProgress}%`, height: '100%', background: 'linear-gradient(90deg, var(--brand), var(--success))', transition: 'width 0.2s ease' }} />
-              </div>
+            <div className="panel-note panel-note--brand" style={{ marginBottom: 12 }}>
+              Uploading documents for manual admin review…
             </div>
           )}
 
@@ -233,7 +222,7 @@ export default function DoctorVerificationPanel() {
             className="panel-btn panel-btn--primary panel-btn--block"
           >
             <UploadCloud size={14} strokeWidth={2} />
-            {submitting ? 'Uploading…' : 'Submit for Verification'}
+            {submitting ? 'Uploading…' : 'Submit for Admin Approval'}
           </button>
         </div>
       )}

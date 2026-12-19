@@ -288,9 +288,6 @@ def update_doctor_profile(
         if field in payload:
             setattr(me, field, payload[field])
 
-    if "verified" in payload and me.role == "admin":
-        me.verified = bool(payload["verified"])
-
     try:
         db.commit()
     except Exception as e:
