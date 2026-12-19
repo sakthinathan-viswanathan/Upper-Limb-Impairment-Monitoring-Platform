@@ -10,7 +10,7 @@ import { useToast } from './ToastProvider'
 import {
   UploadCloud, User, IdCard, FileBadge2, BadgeCheck, Clock,
   CheckCircle2, XCircle, RefreshCw, Image as ImageIcon,
-  Sparkles,
+  Sparkles, AlertCircle,
 } from 'lucide-react'
 
 function Badge({ label, variant = 'default' }) {
@@ -19,16 +19,11 @@ function Badge({ label, variant = 'default' }) {
 }
 
 const STATUS_META = {
-<<<<<<< HEAD
   not_submitted: { label: 'Not Submitted', variant: 'default', Icon: AlertCircle },
   pending:       { label: 'Waiting for Admin Verification', variant: 'warning', Icon: Clock },
   manual_review: { label: 'Under Review',  variant: 'warning', Icon: Clock       },
   auto_verified: { label: 'Waiting for Admin Verification', variant: 'warning', Icon: Clock },
   verified:      { label: 'Verified',      variant: 'success', Icon: BadgeCheck  },
-=======
-  pending:       { label: 'Pending',       variant: 'warning', Icon: Clock       },
-  verified:      { label: 'Approved',     variant: 'success', Icon: BadgeCheck  },
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
   rejected:      { label: 'Rejected',      variant: 'danger',  Icon: XCircle     },
 }
 
@@ -127,11 +122,7 @@ export default function DoctorVerificationPanel() {
       showToast({
         type: 'doctor_request',
         title: 'Submitted for Review',
-<<<<<<< HEAD
         message: 'Your documents were uploaded. Waiting for admin verification.',
-=======
-        message: 'Your documents are pending admin review.',
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
       })
     } catch (e) {
       showToast({

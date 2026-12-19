@@ -6,13 +6,9 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import { useToast } from './ToastProvider'
 import {
-<<<<<<< HEAD
-  RefreshCw, CheckCircle2, XCircle, User, Mail,
-  BadgeCheck, FileText,
-=======
   RefreshCw, CheckCircle2, XCircle, User, Mail, ShieldCheck,
   BadgeCheck, ChevronDown, FileCheck2, ScanLine,
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
+  FileText,
 } from 'lucide-react'
 
 function Badge({ label, variant = 'default' }) {
@@ -31,26 +27,17 @@ function StatusFilter({ active, label, count, tone, onClick }) {
 }
 
 const STATUS_META = {
-<<<<<<< HEAD
   pending:       { label: 'Waiting for Review', variant: 'warning' },
   manual_review: { label: 'Needs Review',  variant: 'warning' },
   auto_verified: { label: 'AI Verified',   variant: 'info'    },
   verified:      { label: 'Verified',      variant: 'success' },
-=======
-  pending:       { label: 'Pending',       variant: 'warning' },
-  verified:      { label: 'Approved',      variant: 'success' },
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
   rejected:      { label: 'Rejected',      variant: 'danger'  },
 }
 
 const FILTERS = [
-<<<<<<< HEAD
   { key: 'pending',      label: 'Waiting for Review' },
   { key: 'manual_review', label: 'Needs Review' },
   { key: 'auto_verified', label: 'AI Verified' },
-=======
-  { key: 'pending',       label: 'Pending' },
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
   { key: 'verified',      label: 'Approved' },
   { key: 'rejected',      label: 'Rejected' },
   { key: '',              label: 'All' },
@@ -127,11 +114,7 @@ function VerificationDocuments({ verificationId }) {
 
 function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
   const meta = STATUS_META[v.status] || STATUS_META.pending
-<<<<<<< HEAD
   const canReview = ['pending', 'manual_review', 'auto_verified'].includes(v.status)
-=======
-  const canReview = v.status === 'pending'
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
   const initials = (v.doctorName || '').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
 
   return (
@@ -156,19 +139,14 @@ function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
       </div>
 
       {expanded && (
-<<<<<<< HEAD
-        <div className="panel-row__detail">
+        <div className="verification-row__detail">
           <VerificationDocuments verificationId={v.id} />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-=======
-        <div className="verification-row__detail">
           <div className="verification-evidence__header">
             <div><FileCheck2 size={16} /> Automated evidence</div>
             <span>Submitted {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : 'recently'}</span>
           </div>
           <div className="verification-evidence__grid">
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
             <DetailRow label="ID Name (OCR)"       value={v.extractedIdName} />
             <DetailRow label="ID Number (OCR)"     value={v.extractedIdNumber} />
             <DetailRow label="Cert Name (OCR)"     value={v.extractedCertName} />
@@ -282,29 +260,6 @@ export default function AdminVerificationsPanel() {
   }
 
   return (
-<<<<<<< HEAD
-    <div className="panel-stack">
-      <div className="panel-header">
-        <h1 className="panel-title">Doctor Verifications</h1>
-        <p className="panel-subtitle">
-          View uploaded documents and manually approve or reject doctor verification requests
-        </p>
-      </div>
-
-      <div className="panel-filters">
-        {FILTERS.map(f => (
-          <button
-            type="button"
-            key={f.key || 'all'}
-            onClick={() => setFilter(f.key)}
-            className={`panel-btn panel-btn--pill${filter === f.key ? ' panel-btn--active' : ''}`}
-          >
-            {f.label}
-          </button>
-        ))}
-        <button type="button" onClick={load} className="panel-btn panel-filters__spacer">
-          <RefreshCw size={12} strokeWidth={2} /> Refresh
-=======
     <div className="panel-stack verification-console">
       <div className="verification-hero">
         <div className="verification-hero__icon"><ShieldCheck size={25} /></div>
@@ -315,7 +270,6 @@ export default function AdminVerificationsPanel() {
         </div>
         <button type="button" onClick={load} className="verification-refresh">
           <RefreshCw size={15} /> Refresh queue
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
         </button>
       </div>
 

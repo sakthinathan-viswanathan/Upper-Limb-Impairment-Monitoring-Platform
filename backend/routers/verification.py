@@ -107,13 +107,7 @@ def verify_certificate(
     )
     db.add(record)
 
-<<<<<<< HEAD
     # AI results are advisory; only an admin can approve a doctor.
-    record.status = "pending"
-    me.verified = False
-
-=======
->>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
     try:
         db.commit()
     except Exception as e:
