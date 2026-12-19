@@ -6,8 +6,13 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import { useToast } from './ToastProvider'
 import {
+<<<<<<< HEAD
   RefreshCw, CheckCircle2, XCircle, User, Mail,
   BadgeCheck, FileText,
+=======
+  RefreshCw, CheckCircle2, XCircle, User, Mail, ShieldCheck,
+  BadgeCheck, ChevronDown, FileCheck2, ScanLine,
+>>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
 } from 'lucide-react'
 
 function Badge({ label, variant = 'default' }) {
@@ -15,18 +20,37 @@ function Badge({ label, variant = 'default' }) {
   return <span className={`panel-badge panel-badge--${mapped}`}>{label}</span>
 }
 
+function StatusFilter({ active, label, count, tone, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className={`verification-filter verification-filter--${tone}${active ? ' is-active' : ''}`}>
+      <span className="verification-filter__dot" />
+      <span>{label}</span>
+      <strong>{count}</strong>
+    </button>
+  )
+}
+
 const STATUS_META = {
+<<<<<<< HEAD
   pending:       { label: 'Waiting for Review', variant: 'warning' },
   manual_review: { label: 'Needs Review',  variant: 'warning' },
   auto_verified: { label: 'AI Verified',   variant: 'info'    },
   verified:      { label: 'Verified',      variant: 'success' },
+=======
+  pending:       { label: 'Pending',       variant: 'warning' },
+  verified:      { label: 'Approved',      variant: 'success' },
+>>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
   rejected:      { label: 'Rejected',      variant: 'danger'  },
 }
 
 const FILTERS = [
+<<<<<<< HEAD
   { key: 'pending',      label: 'Waiting for Review' },
   { key: 'manual_review', label: 'Needs Review' },
   { key: 'auto_verified', label: 'AI Verified' },
+=======
+  { key: 'pending',       label: 'Pending' },
+>>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
   { key: 'verified',      label: 'Approved' },
   { key: 'rejected',      label: 'Rejected' },
   { key: '',              label: 'All' },
@@ -103,37 +127,48 @@ function VerificationDocuments({ verificationId }) {
 
 function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
   const meta = STATUS_META[v.status] || STATUS_META.pending
+<<<<<<< HEAD
   const canReview = ['pending', 'manual_review', 'auto_verified'].includes(v.status)
+=======
+  const canReview = v.status === 'pending'
+>>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
   const initials = (v.doctorName || '').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
 
   return (
-    <div className="panel-row">
-      <div className="panel-row__main" onClick={onToggle} role="button" tabIndex={0}
+    <div className={`verification-row${expanded ? ' is-expanded' : ''}`}>
+      <div className="verification-row__main" onClick={onToggle} role="button" tabIndex={0}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onToggle() }}>
-        <div className="panel-avatar">
+        <div className="verification-row__avatar">
           {initials || <User size={14} color="var(--text-inverse)" />}
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 13 }}>{v.doctorName}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4, marginTop: 1 }}>
+        <div className="verification-row__identity">
+          <div className="verification-row__name">{v.doctorName}</div>
+          <div className="verification-row__email">
             <Mail size={10} strokeWidth={2} /> {v.doctorEmail}
           </div>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--brand)', fontVariantNumeric: 'tabular-nums' }}>
+        <div className="verification-row__score">
+          <span>AI score</span>
           {v.overallScore != null ? `${v.overallScore}/100` : '—'}
         </div>
         <Badge label={meta.label} variant={meta.variant} />
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-          style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }}>
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        <ChevronDown className="verification-row__chevron" size={17} />
       </div>
 
       {expanded && (
+<<<<<<< HEAD
         <div className="panel-row__detail">
           <VerificationDocuments verificationId={v.id} />
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+=======
+        <div className="verification-row__detail">
+          <div className="verification-evidence__header">
+            <div><FileCheck2 size={16} /> Automated evidence</div>
+            <span>Submitted {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : 'recently'}</span>
+          </div>
+          <div className="verification-evidence__grid">
+>>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
             <DetailRow label="ID Name (OCR)"       value={v.extractedIdName} />
             <DetailRow label="ID Number (OCR)"     value={v.extractedIdNumber} />
             <DetailRow label="Cert Name (OCR)"     value={v.extractedCertName} />
@@ -147,46 +182,39 @@ function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
             try {
               const parsed = JSON.parse(v.aiNotes)
               return (
-                <div className="panel-note" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="verification-ai-note">
+                  <div className="verification-ai-note__label"><ScanLine size={14} /> AI notes</div>
                   <div><strong>Summary:</strong> {parsed.summary}</div>
                   {parsed.reasons?.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      <div className="verification-ai-note__reasons">
                       {parsed.reasons.slice(0, 4).map((reason, idx) => (
-                        <span key={idx} style={{ padding: '4px 8px', borderRadius: 999, background: 'var(--bg-card2)', fontSize: 12 }}>
+                        <span key={idx}>
                           {reason}
                         </span>
                       ))}
                     </div>
                   )}
                   {parsed.extracted_fields && (
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    <div className="verification-ai-note__extracted">
                       Extracted: {Object.entries(parsed.extracted_fields).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(' • ')}
                     </div>
                   )}
                 </div>
               )
             } catch {
-              return <div className="panel-note">{v.aiNotes}</div>
+              return <div className="verification-ai-note">{v.aiNotes}</div>
             }
           })()}
 
           {canReview && (
-            <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+            <div className="verification-row__actions">
               <button
                 type="button"
                 disabled={!!acting}
                 onClick={() => onReview(v.id, 'verified')}
                 className="panel-btn panel-btn--success"
               >
-                <CheckCircle2 size={13} strokeWidth={2.5} /> Approve
-              </button>
-              <button
-                type="button"
-                disabled={!!acting}
-                onClick={() => onReview(v.id, 'manual_review')}
-                className="panel-btn"
-              >
-                <BadgeCheck size={13} strokeWidth={2.5} /> Manual Review
+                <CheckCircle2 size={14} strokeWidth={2.5} /> Approve doctor
               </button>
               <button
                 type="button"
@@ -194,7 +222,7 @@ function VerificationRow({ v, onReview, expanded, onToggle, acting }) {
                 onClick={() => onReview(v.id, 'rejected')}
                 className="panel-btn panel-btn--danger-outline"
               >
-                <XCircle size={13} strokeWidth={2.5} /> Reject
+                <XCircle size={14} strokeWidth={2.5} /> Reject submission
               </button>
             </div>
           )}
@@ -212,11 +240,23 @@ export default function AdminVerificationsPanel() {
   const [loading,  setLoading]  = useState(true)
   const [expanded, setExpanded] = useState(null)
   const [acting,   setActing]   = useState(null)
+  const [counts,   setCounts]   = useState({ pending: 0, verified: 0, rejected: 0 })
 
   const load = useCallback(() => {
     setLoading(true)
-    api.get('/admin/verifications', { params: filter ? { status: filter } : {} })
-      .then(r => setItems(r.data.verifications || []))
+    Promise.all([
+      api.get('/admin/verifications', { params: filter ? { status: filter } : {} }),
+      api.get('/admin/verifications'),
+    ])
+      .then(([filtered, all]) => {
+        setItems(filtered.data.verifications || [])
+        const allItems = all.data.verifications || []
+        setCounts({
+          pending: allItems.filter(item => item.status === 'pending').length,
+          verified: allItems.filter(item => item.status === 'verified').length,
+          rejected: allItems.filter(item => item.status === 'rejected').length,
+        })
+      })
       .catch(() => setItems([]))
       .finally(() => setLoading(false))
   }, [filter])
@@ -242,6 +282,7 @@ export default function AdminVerificationsPanel() {
   }
 
   return (
+<<<<<<< HEAD
     <div className="panel-stack">
       <div className="panel-header">
         <h1 className="panel-title">Doctor Verifications</h1>
@@ -263,19 +304,43 @@ export default function AdminVerificationsPanel() {
         ))}
         <button type="button" onClick={load} className="panel-btn panel-filters__spacer">
           <RefreshCw size={12} strokeWidth={2} /> Refresh
+=======
+    <div className="panel-stack verification-console">
+      <div className="verification-hero">
+        <div className="verification-hero__icon"><ShieldCheck size={25} /></div>
+        <div className="verification-hero__copy">
+          <div className="verification-hero__eyebrow">Credential operations</div>
+          <h1>Doctor Verifications</h1>
+          <p>Review identity evidence and decide who can provide care on the platform.</p>
+        </div>
+        <button type="button" onClick={load} className="verification-refresh">
+          <RefreshCw size={15} /> Refresh queue
+>>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
         </button>
       </div>
 
-      <div className="panel-card panel-card--flush">
+      <div className="verification-summary">
+        <div className="verification-summary__intro"><span>Review queue</span><strong>Admin decisions</strong></div>
+        {FILTERS.slice(0, 3).map(f => (
+          <StatusFilter key={f.key} active={filter === f.key} label={f.label} count={counts[f.key] ?? '—'} tone={f.key === 'pending' ? 'pending' : f.key === 'verified' ? 'approved' : 'rejected'} onClick={() => setFilter(f.key)} />
+        ))}
+      </div>
+
+      <div className="verification-list-card">
+        <div className="verification-list-card__head">
+          <div><h2>{FILTERS.find(f => f.key === filter)?.label || 'All'} submissions</h2><p>Expand a submission to inspect its evidence and make a decision.</p></div>
+          <Badge label={`${items.length} shown`} variant="info" />
+        </div>
         {loading ? (
-          <div className="panel-empty">
-            <RefreshCw size={18} className="panel-empty__icon" />
+          <div className="verification-empty">
+            <RefreshCw size={20} className="panel-empty__icon" />
             <div>Loading…</div>
           </div>
         ) : items.length === 0 ? (
-          <div className="panel-empty">
-            <BadgeCheck size={22} strokeWidth={1.5} className="panel-empty__icon" />
-            <div>No submissions in this category</div>
+          <div className="verification-empty">
+            <BadgeCheck size={28} />
+            <strong>No submissions here</strong>
+            <span>New doctor document uploads will appear in the Pending queue.</span>
           </div>
         ) : (
           items.map(v => (

@@ -20,7 +20,7 @@ from sqlalchemy import or_, and_
 from sqlalchemy.orm import Session
 
 from database import get_db
-from security import get_current_user
+from security import get_current_user, require_verified_doctor
 from models.user import User
 from models.doctor_verification import DoctorVerification
 from models.notification import Notification
@@ -356,8 +356,7 @@ def mark_all_read(db: Session = Depends(get_db), me: User = Depends(get_current_
 
 @router.post("/doctor/accept-patient/{patient_id}")
 def accept_patient(patient_id: int, db: Session = Depends(get_db), me: User = Depends(get_current_user)):
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     patient = db.query(User).filter_by(id=patient_id, role="patient").first()
     if not patient:
@@ -395,8 +394,7 @@ def accept_patient(patient_id: int, db: Session = Depends(get_db), me: User = De
 
 @router.post("/doctor/decline-patient/{patient_id}")
 def decline_patient(patient_id: int, db: Session = Depends(get_db), me: User = Depends(get_current_user)):
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     patient = db.query(User).filter_by(id=patient_id, role="patient").first()
     if not patient:
@@ -430,8 +428,7 @@ def decline_patient(patient_id: int, db: Session = Depends(get_db), me: User = D
 
 @router.get("/doctor/pending-patients")
 def pending_patients(db: Session = Depends(get_db), me: User = Depends(get_current_user)):
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     patients = (
         db.query(User)
@@ -443,8 +440,7 @@ def pending_patients(db: Session = Depends(get_db), me: User = Depends(get_curre
 
 @router.get("/doctor/accepted-patients")
 def accepted_patients(db: Session = Depends(get_db), me: User = Depends(get_current_user)):
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     patients = db.query(User).filter_by(
         role="patient", assigned_doctor_id=me.id, doctor_accepted=True,
@@ -577,6 +573,7 @@ def list_appointments(db: Session = Depends(get_db), me: User = Depends(get_curr
     if me.role == "patient":
         q = db.query(Appointment).filter_by(patient_id=me.id)
     elif me.role in ("doctor", "admin"):
+        require_verified_doctor(me)
         q = db.query(Appointment).filter_by(doctor_id=me.id)
     else:
         raise HTTPException(403, "Forbidden")
@@ -651,8 +648,7 @@ def respond_appointment(
     db: Session = Depends(get_db),
     me: User = Depends(get_current_user),
 ):
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     status_val = (data.status or "").lower()
     if status_val not in ("confirmed", "declined"):
@@ -778,6 +774,7 @@ def doctor_dashboard(db: Session = Depends(get_db), me: User = Depends(get_curre
         "pending_reviews": pending_count,
         "unread_notifications": unread_notif,
         "unread_messages": unread_msgs,
+        "verification_required": me.role == "doctor" and not me.verified,
         "schedule": [
             {"time": "09:00", "patient": "John Doe", "type": "Check-up"},
             {"time": "10:30", "patient": "Jane Smith", "type": "Follow-up"},
@@ -883,8 +880,7 @@ def get_my_exercises(db: Session = Depends(get_db), me: User = Depends(get_curre
 
 @router.get("/doctor/patient-sessions/{patient_id}")
 def get_patient_sessions(patient_id: int, db: Session = Depends(get_db), me: User = Depends(get_current_user)):
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     patient = db.query(User).filter_by(
         id=patient_id, role="patient", assigned_doctor_id=me.id, doctor_accepted=True,
@@ -914,8 +910,7 @@ def save_session_note(
     db: Session = Depends(get_db),
     me: User = Depends(get_current_user),
 ):
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     patient_id = data.patient_id
     note = (data.note or "").strip()
@@ -954,8 +949,7 @@ def assign_exercises(
     db: Session = Depends(get_db),
     me: User = Depends(get_current_user),
 ):
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     patient_id = data.patient_id
     exercises = data.exercises or []
@@ -1020,8 +1014,7 @@ def get_session_graph(
     if graph_type not in ("angle", "progress"):
         raise HTTPException(400, "Invalid graph type")
 
-    if me.role not in ("doctor", "admin"):
-        raise HTTPException(403, "Forbidden")
+    require_verified_doctor(me)
 
     rehab_session = db.query(RehabSession).filter_by(id=session_id).first()
     if not rehab_session:

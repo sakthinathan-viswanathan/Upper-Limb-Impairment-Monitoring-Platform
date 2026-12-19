@@ -7,10 +7,10 @@ import { useAuth }     from '../context/AuthContext'
 import api             from '../utils/api'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import ProfileSettings from '../components/ProfileSettings'
+import AdminVerificationsPanel from '../components/AdminVerificationsPanel'
 import {
   Card, StatCard, SectionHeader, Badge, LoadingScreen, PageHeader,
 } from '../components/ui'
-import { useToast }    from '../components/ToastProvider'
 import {
   Users, Activity, AlertCircle, TrendingUp, TrendingDown, CheckCircle,
   User, Mail, Clock, Database, Cpu,
@@ -131,8 +131,6 @@ function RefreshBtn({ onClick }) {
 ───────────────────────────────────────────────────────────────────── */
 export default function AdminDashboard() {
   const { user }      = useAuth()
-  const { showToast } = useToast()
-
   const [tab,     setTab]     = useState('overview')
   const [data,    setData]    = useState(null)
   const [loading, setLoading] = useState(true)
@@ -189,14 +187,15 @@ export default function AdminDashboard() {
     <DashboardLayout user={user} role="admin" activeTab={tab} onTabChange={setTab} pendingAppts={totalAppts} unreadNotifs={unreadNotifs}>
       <style>{`@keyframes shimmer{0%,100%{opacity:1}50%{opacity:0.4}}`}</style>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 22, fontFamily: "'Sora', sans-serif" }}>
+      <div className="admin-console" style={{ display: 'flex', flexDirection: 'column', gap: 22, fontFamily: "'Sora', sans-serif" }}>
 
         {/* ══════════════ OVERVIEW ══════════════ */}
         {tab === 'overview' && (
           <>
             {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+            <div className="admin-page-heading" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
               <div>
+                <div className="admin-page-heading__eyebrow">Operations overview</div>
                 <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>
                   {greeting}, {user?.name?.split(' ')[0]}
                 </h1>
@@ -208,14 +207,14 @@ export default function AdminDashboard() {
             </div>
 
             {/* ── 3-stat row: Total Users, Doctors, Patients only ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12 }}>
+            <div className="admin-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12 }}>
               <StatCard label="Total Users" value={d.totalUsers} icon={Users}       color="#3b82f6" trend={12} onClick={() => setTab('users')} />
               <StatCard label="Doctors"     value={d.doctors}   icon={Stethoscope} color="#10b981" trend={5}  onClick={() => setTab('users')} />
               <StatCard label="Patients"    value={d.patients}  icon={User}        color="#8b5cf6" trend={18} onClick={() => setTab('users')} />
             </div>
 
             {/* ── Main grid ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 316px', gap: 16 }}>
+            <div className="admin-overview-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 316px', gap: 16 }}>
 
               {/* Recent Users table */}
               <Card noPad>
@@ -381,12 +380,13 @@ export default function AdminDashboard() {
         {/* ══════════════ USERS ══════════════ */}
         {tab === 'users' && (
           <>
-            <div>
+            <div className="admin-page-heading">
+              <div className="admin-page-heading__eyebrow">Directory & access</div>
               <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>User Management</h1>
               <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>All registered users on the platform</p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 14 }}>
+            <div className="admin-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 14 }}>
               <StatCard label="Total Users" value={d.totalUsers} icon={Users}       color="#3b82f6" />
               <StatCard label="Doctors"     value={d.doctors}   icon={Stethoscope} color="#10b981" />
               <StatCard label="Patients"    value={d.patients}  icon={User}        color="#8b5cf6" />
@@ -437,17 +437,21 @@ export default function AdminDashboard() {
         )}
 
         {/* ══════════════ APPOINTMENTS ══════════════ */}
+        {tab === 'verifications' && <AdminVerificationsPanel />}
+
+        {/* ══════════════ APPOINTMENTS ══════════════ */}
         {tab === 'appointments' && (
           <>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+            <div className="admin-page-heading" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
               <div>
+                <div className="admin-page-heading__eyebrow">Care operations</div>
                 <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>Appointments</h1>
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>Platform-wide appointment overview</p>
               </div>
               <RefreshBtn onClick={refetchAppts} />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 12 }}>
+            <div className="admin-appointment-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 12 }}>
               {[
                 { label: 'Total',     value: apptStats?.total,     icon: CalendarDays, color: '#f59e0b' },
                 { label: 'Confirmed', value: apptStats?.confirmed, icon: CheckCircle,  color: '#10b981' },
@@ -519,7 +523,8 @@ export default function AdminDashboard() {
         {/* ══════════════ ACTIVITY ══════════════ */}
         {tab === 'activity' && (
           <>
-            <div>
+            <div className="admin-page-heading">
+              <div className="admin-page-heading__eyebrow">Platform telemetry</div>
               <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>System Activity</h1>
               <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>Real-time infrastructure metrics and event log</p>
             </div>

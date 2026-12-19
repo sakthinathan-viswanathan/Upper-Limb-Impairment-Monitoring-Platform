@@ -48,7 +48,10 @@ export default function ProfileSettings({ viewMode: propViewMode }) {
   useEffect(() => {
     if (role !== 'patient') return
     setDoctorsLoading(true)
-    api.get('/doctors').then(r => setDoctors(r.data.doctors || [])).catch(console.error).finally(() => setDoctorsLoading(false))
+    api.get('/doctors')
+      .then(r => setDoctors((r.data.doctors || []).filter(doc => doc.verified)))
+      .catch(console.error)
+      .finally(() => setDoctorsLoading(false))
   }, [role])
 
   useEffect(() => {

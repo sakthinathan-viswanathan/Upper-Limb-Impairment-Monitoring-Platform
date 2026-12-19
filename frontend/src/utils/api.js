@@ -62,10 +62,9 @@ api.interceptors.response.use(
                 }
             }
 
-            // Forbidden
-            if (status === 403) {
-                window.location.href = "/unauthorized";
-            }
+            // Forbidden responses are handled by the current page. In
+            // particular, unverified doctors must remain on the dashboard so
+            // they can open the verification workflow.
         }
 
         return Promise.reject(error);

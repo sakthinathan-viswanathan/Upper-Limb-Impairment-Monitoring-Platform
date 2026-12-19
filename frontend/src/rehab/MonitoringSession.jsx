@@ -35,6 +35,60 @@ const STEPS = [
   { n: '04', t: 'Return slowly to start position and repeat' },
 ]
 
+const MOVEMENT_STAGES = [
+  { id: 'extended', label: 'Extended', range: '150–180°', color: '#60A5FA' },
+  { id: 'target', label: '90° Flex', range: '75–115°', color: '#FBBF24' },
+  { id: 'max', label: 'Max Flex', range: '0–45°', color: '#34D399' },
+]
+
+function getMovementStage(angle) {
+  if (angle === null || angle === undefined) return null
+  if (angle >= 150) return 'extended'
+  if (angle >= 75 && angle <= 115) return 'target'
+  if (angle <= 45) return 'max'
+  return angle > 115 ? 'extended' : 'target'
+}
+
+function LiveMovementGuide({ angle, stage, compact = false }) {
+  const activeIndex = MOVEMENT_STAGES.findIndex(item => item.id === stage)
+  return (
+    <div style={{
+      background: 'rgba(10,15,30,0.9)', border: '1px solid rgba(255,255,255,0.14)',
+      borderRadius: compact ? 10 : 14, padding: compact ? '9px 10px' : '12px 14px',
+      width: compact ? 205 : '100%', maxWidth: compact ? 205 : 420,
+      boxShadow: '0 8px 28px rgba(0,0,0,0.3)', backdropFilter: 'blur(12px)',
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: compact ? 8 : 10 }}>
+        <span style={{ color: '#fff', fontSize: compact ? 9 : 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Movement guide</span>
+        <span style={{ color: '#93C5FD', fontSize: compact ? 10 : 11, fontFamily: "'JetBrains Mono', monospace", fontWeight: 700 }}>{angle !== null ? `${angle}°` : '—'}</span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        {MOVEMENT_STAGES.map((item, index) => (
+          <div key={item.id} style={{ display: 'flex', alignItems: 'center', flex: index < MOVEMENT_STAGES.length - 1 ? 1 : 'none', gap: 4 }}>
+            <div style={{
+              width: compact ? 9 : 11, height: compact ? 9 : 11, borderRadius: '50%', flexShrink: 0,
+              background: index <= activeIndex ? item.color : 'rgba(255,255,255,0.14)',
+              border: `2px solid ${index <= activeIndex ? item.color : 'rgba(255,255,255,0.25)'}`,
+              boxShadow: index === activeIndex ? `0 0 10px ${item.color}` : 'none',
+            }} />
+            {index < MOVEMENT_STAGES.length - 1 && <div style={{ height: 2, flex: 1, background: index < activeIndex ? item.color : 'rgba(255,255,255,0.14)' }} />}
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 4, marginTop: 6 }}>
+        {MOVEMENT_STAGES.map((item, index) => (
+          <div key={item.id} style={{ color: index === activeIndex ? item.color : 'rgba(255,255,255,0.5)', fontSize: compact ? 8 : 9, fontWeight: index === activeIndex ? 800 : 600, textAlign: index === 0 ? 'left' : index === 1 ? 'center' : 'right' }}>
+            {item.label}
+          </div>
+        ))}
+      </div>
+      {!compact && <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, color: 'rgba(255,255,255,0.35)', fontSize: 9 }}>
+        {MOVEMENT_STAGES.map(item => <span key={item.id}>{item.range}</span>)}
+      </div>}
+    </div>
+  )
+}
+
 /* ─────────────────────────── Atoms ─────────────────────────── */
 
 function StatusBadge({ status }) {
@@ -250,6 +304,7 @@ export default function MonitoringSession({ patient, onSessionComplete }) {
   const [liveAngles, setLive] = useState([])
   const [summary, setSummary] = useState(null)
   const [feedback, setFeedback] = useState('Position your arm in view')
+  const [movementStage, setMovementStage] = useState(null)
   const [showGuide, setShowGuide] = useState(false)
   const [isMaximized, setMaximized] = useState(false)
   const [showGrid, setShowGrid] = useState(true)
@@ -324,7 +379,7 @@ export default function MonitoringSession({ patient, onSessionComplete }) {
           const stream = await navigator.mediaDevices.getUserMedia(constraints)
           streamRef.current = stream
           setCameraReady(true)
-        } catch (err) {
+        } catch {
           // If back camera fails, try front camera
           console.warn('Back camera not available, falling back to front camera')
           constraints.video.facingMode = 'user'
@@ -382,20 +437,22 @@ export default function MonitoringSession({ patient, onSessionComplete }) {
     const shoulder = joints.shoulder
     const prevAngles = prevAnglesRef.current
     const delta = prevAngles.length ? Math.abs(angle - prevAngles[prevAngles.length - 1]) : 0
-    const wristAboveShoulder = wrist.y < shoulder.y - 0.08
     const wristBelowShoulder = wrist.y > shoulder.y + 0.08
+    const nextStage = getMovementStage(angle)
 
     let nextFeedback = 'Move correctly'
     if (delta > 20) {
       nextFeedback = 'Slow down'
+    } else if (nextStage === 'max') {
+      nextFeedback = 'Maximum flex reached'
+    } else if (nextStage === 'target') {
+      nextFeedback = 'Good position'
     } else if (wristBelowShoulder) {
-      nextFeedback = 'Raise your arm higher'
+      nextFeedback = 'Raise your arm'
     } else if (angle < target - 30) {
       nextFeedback = 'Keep your elbow straight'
-    } else if (angle <= target + 15 && angle >= target - 15) {
-      nextFeedback = delta < 10 ? 'Good movement' : 'Move correctly'
     } else if (angle > target + 25) {
-      nextFeedback = 'Lower your arm slightly'
+      nextFeedback = 'Raise your arm'
     } else {
       nextFeedback = 'Move correctly'
     }
@@ -405,6 +462,7 @@ export default function MonitoringSession({ patient, onSessionComplete }) {
     prevAnglesRef.current = prevAngles
 
     setFeedback(nextFeedback)
+    setMovementStage(nextStage)
     setAngle(angle)
     const t = (Date.now() - startTimeRef.current) / 1000
     const point = { t: Math.round(t * 10) / 10, angle }
@@ -427,7 +485,7 @@ export default function MonitoringSession({ patient, onSessionComplete }) {
       if (n <= 0) {
         clearInterval(id)
         setCountdown(null)
-        setLive([]); setSummary(null); setFeedback('Position your arm in view'); setAngle(null)
+        setLive([]); setSummary(null); setFeedback('Position your arm in view'); setAngle(null); setMovementStage(null)
         prevAnglesRef.current = []
         setPhase('monitoring')
       } else {
@@ -473,7 +531,7 @@ export default function MonitoringSession({ patient, onSessionComplete }) {
   const reset = () => {
     clearInterval(timerRef.current)
     stopStream()
-    setPhase('idle'); setLive([]); setSummary(null); setAngle(null); setFeedback('Position your arm in view')
+    setPhase('idle'); setLive([]); setSummary(null); setAngle(null); setFeedback('Position your arm in view'); setMovementStage(null)
     setMaximized(false); setCountdown(null); setCameraError('')
     setShowMobileStats(false)
     setFacingMode(isMobile ? 'environment' : 'user')
@@ -1091,6 +1149,15 @@ export default function MonitoringSession({ patient, onSessionComplete }) {
                   </div>
                 )}
 
+                {phase === 'monitoring' && (
+                  <div style={{
+                    position: 'absolute', top: isMobile ? 44 : 14, left: isMobile ? 10 : 14,
+                    zIndex: 10, pointerEvents: 'none',
+                  }}>
+                    <LiveMovementGuide angle={currentAngle} stage={movementStage} compact />
+                  </div>
+                )}
+
                 {/* Scanline during recording */}
                 {phase === 'monitoring' && (
                   <div style={{
@@ -1314,6 +1381,17 @@ export default function MonitoringSession({ patient, onSessionComplete }) {
                     }}>
                       {feedback}
                     </div>
+                    {movementStage && (
+                      <div style={{
+                        display: 'flex', alignItems: 'center', gap: 6, marginTop: 7,
+                        color: MOVEMENT_STAGES.find(item => item.id === movementStage)?.color || '#93C5FD',
+                        fontSize: isMobile ? 10 : 11, fontWeight: 800,
+                        letterSpacing: '0.08em', textTransform: 'uppercase',
+                      }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
+                        {MOVEMENT_STAGES.find(item => item.id === movementStage)?.label}
+                      </div>
+                    )}
                   </div>
                 )}
 

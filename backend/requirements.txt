@@ -1,27 +1,40 @@
+<<<<<<< HEAD
 fastapi==0.111.0
 uvicorn[standard]==0.30.1
 sqlalchemy==2.0.30
 psycopg2-binary==2.9.9
 python-dotenv==1.0.1    
+=======
+fastapi==0.115.12
+uvicorn[standard]==0.34.3
+>>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
 
-pydantic==2.7.1
-email-validator==2.1.1
+sqlalchemy==2.0.41
+psycopg2-binary==2.9.10
 
+<<<<<<< HEAD
 PyJWT==2.8.0
 bcrypt==4.0.1
+=======
+python-dotenv==1.1.0
+>>>>>>> a4c999f3b5445cc0778a6d9d11886326f716da8c
 
-matplotlib==3.9.0
-numpy==2.1.3
+pydantic==2.11.7
+email-validator==2.2.0
 
-reportlab==4.2.0
-python-multipart==0.0.9
-aiofiles==23.2.1
+PyJWT==2.10.1
+bcrypt==4.3.0
 
-# OCR and document verification
+numpy==2.3.2
+matplotlib==3.10.5
+
+reportlab==4.4.3
+python-multipart==0.0.20
+aiofiles==24.1.0
+
 pytesseract==0.3.13
-Pillow==10.4.0
+Pillow==11.3.0
 
-# Face verification
-face-recognition==1.3.0
-dlib==19.24.2
-passlib==1.7.4
+# Optional on Windows: face-recognition requires Visual Studio C++ build tools.
+# Uncomment only if you need the advanced face matching feature.
+# face-recognition==1.3.0
