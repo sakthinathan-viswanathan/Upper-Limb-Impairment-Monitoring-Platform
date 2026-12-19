@@ -208,13 +208,29 @@ curl -X POST http://localhost:8000/api/patients/ \
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/patients/` | Create patient |
+| POST | `/api/patients/` | Create patient (legacy endpoint) |
 | GET  | `/api/patients/{id}` | Get patient |
 | POST | `/api/sessions/submit` | Submit session (full pipeline) |
 | GET  | `/api/sessions/patient/{id}` | All patient sessions |
 | GET  | `/api/sessions/{id}` | Single session |
 | GET  | `/api/reports/{id}/download` | Download PDF |
 | GET  | `/api/health` | Health check |
+
+**Arduino sensor sessions** *(verified doctor/admin access required)*  
+
+The Arduino serial bridge accepts four numeric fields (`X,Y,Z,EMG`) and an optional
+fifth device-generated status (`LOW`, `MILD`, or `HIGH`), newline-delimited. Set
+the dashboard baud rate to match `Serial.begin(...)` in the Arduino sketch.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/sensors/start` | Start a patient-linked USB sensor session |
+| POST | `/api/sensors/stop` | Stop, save readings, and generate graph and PDF |
+| GET | `/api/sensors/sessions/patient/{id}` | List saved sensor sessions for a patient |
+| GET | `/api/sensors/sessions/{id}/graph` | View the session X/Y/Z/EMG graph |
+| GET  | `/api/sensors/sessions/{id}/summary-graph` | View the sensor-value bar summary |
+| GET | `/api/sensors/sessions/{id}/report` | Download the session PDF report |
+| WS | `/api/sensors/ws` | Receive live sensor readings |
 
 **Auth / users / doctors / messaging / appointments** *(same backend, JWT-protected unless noted)*
 

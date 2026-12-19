@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
-from sqlalchemy import or_, and_
+from sqlalchemy import or_, and_, func
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -445,7 +445,22 @@ def accepted_patients(db: Session = Depends(get_db), me: User = Depends(get_curr
     patients = db.query(User).filter_by(
         role="patient", assigned_doctor_id=me.id, doctor_accepted=True,
     ).all()
-    return {"patients": [p.to_dict() for p in patients]}
+    patient_emails = [patient.email.lower() for patient in patients]
+    rehab_patient_ids = {
+        email.lower(): patient_id
+        for patient_id, email in db.query(RehabPatient.id, RehabPatient.email)
+        .filter(func.lower(RehabPatient.email).in_(patient_emails))
+        .all()
+    }
+    return {
+        "patients": [
+            {
+                **patient.to_dict(),
+                "rehab_patient_id": rehab_patient_ids.get(patient.email.lower()),
+            }
+            for patient in patients
+        ]
+    }
 
 
 @router.get("/doctor/my-patients")

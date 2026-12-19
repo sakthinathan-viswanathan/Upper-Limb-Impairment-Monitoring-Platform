@@ -18,10 +18,11 @@ from typing import List, Dict, Optional
 OUTPUT_DIR = "outputs/graphs"
 
 
-def _save(fig, prefix: str) -> str:
+def _save(fig, prefix: str, output_dir: str = OUTPUT_DIR) -> str:
     """Save figure and return relative path."""
+    os.makedirs(output_dir, exist_ok=True)
     filename = f"{prefix}_{uuid.uuid4().hex[:8]}.png"
-    path     = os.path.join(OUTPUT_DIR, filename)
+    path     = os.path.join(output_dir, filename)
     fig.savefig(path, dpi=150, bbox_inches="tight",
                 facecolor=fig.get_facecolor())
     plt.close(fig)
@@ -142,3 +143,74 @@ def generate_progress_chart(
 
     plt.tight_layout()
     return _save(fig, f"progress_{sessions[-1]['patient_id']}")
+
+
+def generate_sensor_graph(
+    sensor_series: List[Dict],
+    patient_name: str,
+    session_id: int,
+    output_dir: str = "private/sensor-graphs",
+) -> Optional[str]:
+    if not sensor_series:
+        return None
+    starts = [float(p.get("timestamp", i)) for i, p in enumerate(sensor_series)]
+    start = starts[0]
+    times = [v - start for v in starts]
+    fig, axes = plt.subplots(4, 1, figsize=(10, 8), sharex=True)
+    fig.patch.set_facecolor("#0d1117")
+    keys = ("x", "y", "z", "emg")
+    labels = ("X-axis", "Y-axis", "Z-axis", "EMG waveform")
+    colors = ("#58a6ff", "#3fb950", "#f0883e", "#f85149")
+    for ax, key, label, color in zip(axes, keys, labels, colors):
+        ax.set_facecolor("#161b22")
+        ax.plot(times, [float(p.get(key, 0)) for p in sensor_series],
+                color=color, linewidth=1.2)
+        ax.set_ylabel(label, color="#8b949e")
+        ax.tick_params(colors="#8b949e")
+        ax.grid(True, color="#30363d", linestyle="--", alpha=0.5)
+        for spine in ax.spines.values():
+            spine.set_edgecolor("#30363d")
+    axes[-1].set_xlabel("Time (seconds)", color="#8b949e")
+    fig.suptitle(f"Arduino Sensor Signals – {patient_name} – Session #{session_id}",
+                 color="#e6edf3", fontsize=13, fontweight="bold")
+    plt.tight_layout()
+    return _save(fig, f"sensor_session_{session_id}", output_dir)
+
+
+def generate_sensor_summary_bar_graph(
+    sensor_series: List[Dict],
+    patient_name: str,
+    session_id: int,
+    output_dir: str = "private/sensor-graphs",
+) -> Optional[str]:
+    if not sensor_series:
+        return None
+
+    keys = ("x", "y", "z", "emg")
+    labels = ("X-axis mean", "Y-axis mean", "Z-axis mean", "EMG mean (raw ADC)")
+    colors = ("#58a6ff", "#3fb950", "#f0883e", "#f85149")
+    means = [
+        sum(float(row.get(key, 0)) for row in sensor_series) / len(sensor_series)
+        for key in keys
+    ]
+
+    fig, axes = plt.subplots(2, 2, figsize=(9, 6))
+    fig.patch.set_facecolor("#0d1117")
+    for ax, label, value, color in zip(axes.flat, labels, means, colors):
+        ax.set_facecolor("#161b22")
+        bar = ax.bar([label], [value], color=color, width=0.5)
+        ax.bar_label(bar, fmt="%.3f", padding=4, color="#e6edf3", fontsize=9)
+        ax.set_title(label, color="#e6edf3", fontsize=10, fontweight="bold")
+        ax.tick_params(colors="#8b949e")
+        ax.grid(True, axis="y", color="#30363d", linestyle="--", alpha=0.5)
+        for spine in ax.spines.values():
+            spine.set_edgecolor("#30363d")
+
+    fig.suptitle(
+        f"Mean Device Values – {patient_name} – Session #{session_id}",
+        color="#e6edf3",
+        fontsize=13,
+        fontweight="bold",
+    )
+    plt.tight_layout()
+    return _save(fig, f"sensor_session_{session_id}_summary", output_dir)

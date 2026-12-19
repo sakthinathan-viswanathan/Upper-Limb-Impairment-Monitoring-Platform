@@ -7,6 +7,7 @@ import {
   Settings, ChevronRight, Layers, User, MessageSquare,
   BarChart2, Shield, FlaskConical, ChevronDown, Dumbbell, Pill,
   CalendarDays, PanelLeftClose, PanelLeft,
+  Radio,
 } from 'lucide-react'
 import { useLayout } from '../../context/LayoutContext'
 
@@ -24,6 +25,7 @@ const NAV_ITEMS = {
   doctor: [
     { id: 'overview',     label: 'Overview',    icon: Home          },
     { id: 'patients',     label: 'My Patients', icon: Users         },
+    { id: 'sensor_monitor', label: 'Live Sensor Monitor', icon: Radio },
     { id: 'appointments', label: 'Appointments', icon: CalendarDays  },
     { id: 'messages',     label: 'Messages',    icon: MessageSquare },
     { id: 'verification', label: 'Verification', icon: Shield       },

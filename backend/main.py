@@ -18,6 +18,7 @@ import os
 from contextlib import asynccontextmanager
 
 import uvicorn
+from sqlalchemy import inspect, text
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,17 +34,70 @@ from models.message import Conversation, Message
 from models.exercise_assignment import ExerciseAssignment
 from models.appointment import Appointment
 from models.doctor_verification import DoctorVerification
-from models.models import Patient, RehabSession  # noqa: F401 (rehab tables)
+from models.models import Patient, RehabSession, SensorSession  # noqa: F401 (rehab tables)
 
-from routers import auth, users, sessions, patients, reports, verification
+from routers import auth, users, sessions, patients, reports, verification, sensors
 
 # ── Create all tables on startup ────────────────────────────────────────────
 Base.metadata.create_all(bind=engine)
+
+
+def ensure_schema_extensions():
+    """Apply additive columns needed by existing installations."""
+    inspector = inspect(engine)
+    patient_columns = {c["name"] for c in inspector.get_columns("patients")}
+    session_columns = {c["name"] for c in inspector.get_columns("rehab_sessions")}
+    patient_alters = {
+        "patient_code": "VARCHAR(40)",
+        "date_of_birth": "DATETIME",
+        "age": "INTEGER",
+        "gender": "VARCHAR(30)",
+        "phone": "VARCHAR(40)",
+        "address": "TEXT",
+        "emergency_contact": "VARCHAR(160)",
+        "injury_type": "VARCHAR(200)",
+        "injured_arm": "VARCHAR(20)",
+        "date_of_injury": "DATETIME",
+        "medical_history": "TEXT",
+        "rehabilitation_stage": "VARCHAR(120)",
+        "pain_level": "INTEGER",
+        "doctor_observations": "TEXT",
+        "photo_path": "VARCHAR(300)",
+        "photo_consent": "BOOLEAN",
+        "doctor_id": "INTEGER",
+        "device_id": "VARCHAR(100)",
+    }
+    session_alters = {
+        "sensor_series": "JSON",
+        "repetition_count": "INTEGER",
+        "movement_features": "JSON",
+        "emg_analysis": "JSON",
+        "movement_prediction": "JSON",
+        "monitoring_source": "VARCHAR(30)",
+    }
+    with engine.begin() as connection:
+        if "sqlite" in str(engine.url):
+            for name, sql_type in patient_alters.items():
+                if name not in patient_columns:
+                    connection.execute(text(f'ALTER TABLE patients ADD COLUMN "{name}" {sql_type}'))
+            for name, sql_type in session_alters.items():
+                if name not in session_columns:
+                    connection.execute(text(f'ALTER TABLE rehab_sessions ADD COLUMN "{name}" {sql_type}'))
+
+        sensor_columns = {c["name"] for c in inspector.get_columns("sensor_sessions")}
+        if "summary_graph_path" not in sensor_columns:
+            connection.execute(text(
+                "ALTER TABLE sensor_sessions ADD COLUMN summary_graph_path VARCHAR(300)"
+            ))
+
+
+ensure_schema_extensions()
 
 # ── Ensure output directories exist ─────────────────────────────────────────
 os.makedirs("outputs/graphs", exist_ok=True)
 os.makedirs("outputs/reports", exist_ok=True)
 os.makedirs("private/verifications", exist_ok=True)
+os.makedirs("private/patient-photos", exist_ok=True)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -123,6 +177,7 @@ app.include_router(sessions.router, prefix="/api/sessions", tags=["Sessions"])
 app.include_router(patients.router, prefix="/api", tags=["Patients"])
 app.include_router(reports.router, prefix="/api/reports", tags=["Reports"])
 app.include_router(verification.router, prefix="/api", tags=["Verification"])
+app.include_router(sensors.router, prefix="/api/sensors", tags=["Arduino Sensors"])
 
 
 @app.get("/api/health")

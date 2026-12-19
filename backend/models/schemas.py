@@ -15,6 +15,12 @@ class SessionCreateRequest(BaseModel):
     angle_series: List[AnglePoint]
     duration_secs: int = 30
     doctor_notes: str = ""
+    sensor_series: List[dict] = Field(default_factory=list)
+    repetition_count: int = 0
+    movement_features: Optional[dict] = None
+    emg_analysis: Optional[dict] = None
+    movement_prediction: Optional[dict] = None
+    monitoring_source: str = "mediapipe"
 
 
 class SessionResponse(BaseModel):
@@ -42,3 +48,17 @@ class PatientCreate(BaseModel):
     doctor_email: str
     condition:    str = "Shoulder Rehabilitation"
     target_angle: float = 90.0
+    date_of_birth: Optional[datetime] = None
+    age: Optional[int] = Field(default=None, ge=0, le=130)
+    gender: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    emergency_contact: Optional[str] = None
+    injury_type: Optional[str] = None
+    injured_arm: Optional[str] = Field(default=None, pattern="^(Left|Right|Both)$")
+    date_of_injury: Optional[datetime] = None
+    medical_history: Optional[str] = None
+    rehabilitation_stage: Optional[str] = None
+    pain_level: Optional[int] = Field(default=None, ge=0, le=10)
+    doctor_observations: Optional[str] = None
+    photo_consent: bool = False

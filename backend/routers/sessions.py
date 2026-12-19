@@ -17,7 +17,7 @@ from services.injury_detection import (
     calculate_metrics, detect_injury_status, get_status_message
 )
 from services.graph_service import (
-    generate_angle_vs_time, generate_progress_chart
+    generate_angle_vs_time, generate_progress_chart, generate_sensor_graph
 )
 from services.pdf_service import generate_pdf_report
 from services.email_service import send_report_to_doctor
@@ -74,6 +74,12 @@ def submit_session(
         angle_delta     = delta,
         angle_series    = angle_list,
         doctor_notes    = payload.doctor_notes,
+        sensor_series   = payload.sensor_series,
+        repetition_count = payload.repetition_count,
+        movement_features = payload.movement_features or {},
+        emg_analysis = payload.emg_analysis or {},
+        movement_prediction = payload.movement_prediction or {},
+        monitoring_source = payload.monitoring_source,
     )
     db.add(session)
     db.commit()
@@ -131,6 +137,9 @@ def _post_session_pipeline(
         progress_path = generate_progress_chart(
             sessions_dicts, patient.name, patient.target_angle
         )
+        sensor_graph_path = generate_sensor_graph(
+            session.sensor_series or [], patient.name, session.id
+        )
 
         # Status message for PDF/email
         status_message = get_status_message(session.injury_status, session.angle_delta)
@@ -142,6 +151,7 @@ def _post_session_pipeline(
             graph_path    = graph_path,
             progress_path = progress_path,
             status_message= status_message,
+            sensor_graph_path=sensor_graph_path,
         )
 
         # Update paths

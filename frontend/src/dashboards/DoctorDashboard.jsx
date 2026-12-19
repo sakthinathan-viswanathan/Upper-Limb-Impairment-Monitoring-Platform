@@ -14,6 +14,7 @@ import MessagesPanel from '../components/MessagesPanel'
 import AnalysisAssignment from '../components/AnalysisAssignment'
 import DoctorAppointmentsPanel from '../components/DoctorAppointmentsPanel'
 import DoctorVerificationPanel from '../components/DoctorVerificationPanel'
+import LiveSensorMonitor from '../components/LiveSensorMonitor'
 import {
   Card, StatCard, SectionHeader, Badge, DataTable, LoadingScreen, PageHeader,
 } from '../components/ui'
@@ -699,6 +700,15 @@ export default function DoctorDashboard() {
                 </div>
               )
             }
+          </>
+        )}
+
+        {tab === 'sensor_monitor' && (
+          <>
+            <PageHeader title="Live Sensor Monitoring" subtitle="Arduino X, Y, Z and EMG data over a USB serial connection" />
+            <Card style={{ padding: 20 }}>
+              <LiveSensorMonitor patients={mountedAccepted} />
+            </Card>
           </>
         )}
 
